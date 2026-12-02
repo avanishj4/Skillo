@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { TopBar } from "@/components/TopBar";
+import { LandingView } from "@/components/LandingView";
 import { DiagnosticIntake } from "@/components/DiagnosticIntake";
 import { MissionControl } from "@/components/MissionControl";
 import { ProofVerifier } from "@/components/ProofVerifier";
@@ -28,13 +29,18 @@ import type {
 
 export default function HomePage() {
   const [hydrated, setHydrated] = useState(false);
+  const [showDiagnostic, setShowDiagnostic] = useState(false);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [baselineRadar, setBaselineRadar] = useState<SkillRadar | null>(null);
   const [sprint, setSprint] = useState<WeeklySprint | null>(null);
   const [logs, setLogs] = useState<VerificationLog[]>([]);
   const [isBusy, setIsBusy] = useState(false);
   const [pinnedNeedsRealign, setPinnedNeedsRealign] = useState(false);
-  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [replanError, setReplanError] = useState<string | null>(null);
+  const [lastReplanArgs, setLastReplanArgs] = useState<{
+    constraint: string;
+    mode: "constraint" | "week2" | "realign";
+  } | null>(null);
   const [verifyTarget, setVerifyTarget] = useState<"skill" | "project" | null>(
     null
   );
@@ -63,8 +69,9 @@ export default function HomePage() {
     });
   }
 
-  function handleLoadAaravDemo() {
-    setStatusNotice(null);
+  function handleLoadSampleScenario() {
+    setReplanError(null);
+    setLastReplanArgs(null);
     setPinnedNeedsRealign(false);
     setVerifyTarget(null);
     setScoutOpen(false);
@@ -76,7 +83,8 @@ export default function HomePage() {
   }
 
   function handleReset() {
-    setStatusNotice(null);
+    setReplanError(null);
+    setLastReplanArgs(null);
     setPinnedNeedsRealign(false);
     setVerifyTarget(null);
     setScoutOpen(false);
@@ -84,6 +92,7 @@ export default function HomePage() {
     setBaselineRadar(null);
     setSprint(null);
     setLogs([]);
+    setShowDiagnostic(false);
     resetCompassState();
   }
 
@@ -92,7 +101,8 @@ export default function HomePage() {
     sprint: WeeklySprint;
     mode: SprintMode;
   }) {
-    setStatusNotice(null);
+    setReplanError(null);
+    setLastReplanArgs(null);
     setPinnedNeedsRealign(false);
     setProfile(result.profile);
     setBaselineRadar(result.profile.skillRadar);
@@ -107,7 +117,8 @@ export default function HomePage() {
   ) {
     if (!profile || !sprint) return;
     setIsBusy(true);
-    setStatusNotice(null);
+    setReplanError(null);
+    setLastReplanArgs({ constraint, mode });
 
     try {
       const latestVerified =
@@ -131,10 +142,10 @@ export default function HomePage() {
         if (mode === "realign") setPinnedNeedsRealign(false);
         persist(profile, data.sprint, logs);
       } else {
-        setStatusNotice(data.error || "Could not re-plan sprint.");
+        setReplanError(data.error || "Could not re-plan sprint. Please retry.");
       }
     } catch {
-      setStatusNotice("Network error during re-planning.");
+      setReplanError("Network error during re-planning. Check your connection and retry.");
     } finally {
       setIsBusy(false);
     }
@@ -193,9 +204,12 @@ export default function HomePage() {
         <TopBar
           hasActiveSprint={false}
           isBusy={true}
-          onLoadAaravDemo={() => {}}
+          onLoadSampleScenario={() => {}}
           onReset={() => {}}
         />
+        <div className="max-w-[1280px] mx-auto px-4 md:px-6 lg:px-8 py-12">
+          <div className="h-32 rounded-xl border border-border bg-bg-surface animate-pulse" />
+        </div>
       </div>
     );
   }
@@ -206,34 +220,28 @@ export default function HomePage() {
         mode={sprint?.mode}
         hasActiveSprint={Boolean(profile && sprint)}
         isBusy={isBusy}
-        onLoadAaravDemo={handleLoadAaravDemo}
+        onLoadSampleScenario={handleLoadSampleScenario}
         onReset={handleReset}
+        onBrandClick={
+          !profile && !sprint && showDiagnostic
+            ? () => setShowDiagnostic(false)
+            : undefined
+        }
       />
-
-      {statusNotice && (
-        <div className="max-w-[1280px] w-full mx-auto px-4 md:px-6 lg:px-8 pt-4">
-          <div
-            role="status"
-            className="rounded-md border border-warning-border bg-warning-bg px-4 py-2.5 text-sm text-warning-ink flex items-center justify-between gap-2"
-          >
-            <span>{statusNotice}</span>
-            <button
-              type="button"
-              onClick={() => setStatusNotice(null)}
-              className="text-xs font-mono underline cursor-pointer"
-            >
-              Dismiss
-            </button>
-          </div>
-        </div>
-      )}
 
       <main className="flex-1">
         {!profile || !sprint ? (
-          <DiagnosticIntake
-            onComplete={handleDiagnosticComplete}
-            onLoadAaravDemo={handleLoadAaravDemo}
-          />
+          showDiagnostic ? (
+            <DiagnosticIntake
+              onComplete={handleDiagnosticComplete}
+              onLoadSampleScenario={handleLoadSampleScenario}
+            />
+          ) : (
+            <LandingView
+              onLaunchWorkspace={handleLoadSampleScenario}
+              onStartDiagnostic={() => setShowDiagnostic(true)}
+            />
+          )
         ) : (
           <>
             <MissionControl
@@ -243,9 +251,17 @@ export default function HomePage() {
               logs={logs}
               isBusy={isBusy}
               pinnedNeedsRealign={pinnedNeedsRealign}
+              replanError={replanError}
+              onDismissReplanError={() => setReplanError(null)}
+              onRetryReplan={() => {
+                if (lastReplanArgs) {
+                  void handleReplan(lastReplanArgs.constraint, lastReplanArgs.mode);
+                }
+              }}
               onReplan={handleReplan}
               onOpenVerify={(milestoneType) => setVerifyTarget(milestoneType)}
               onOpenScout={() => setScoutOpen(true)}
+              onPinOpportunity={handlePinOpportunity}
             />
 
             {verifyTarget && (

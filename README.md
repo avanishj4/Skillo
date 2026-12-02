@@ -1,4 +1,4 @@
-# CompassOS — Weekly AI Career Companion
+# Skillo — Weekly AI Career Companion
 
 Stateful weekly AI career companion ("Weekly Mission Control") for first-year CSE/AI students: 60-second reality diagnostic, live constraint re-planning (`replanDiff`), GitHub/code proof-of-work verification (`verifyProof`), and curated hackathon scouting.
 
@@ -30,7 +30,7 @@ npm run build
 ## Google Cloud Run Deployment
 
 ```bash
-gcloud run deploy compass-os \
+gcloud run deploy skillo \
   --source . \
   --region asia-south1 \
   --allow-unauthenticated \

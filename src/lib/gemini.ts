@@ -392,7 +392,7 @@ export async function diagnoseAndPlan(
     .map((h) => `${h.id}: ${h.title} (${h.platform}, ${h.deadline}, tags: ${(h.tags ?? []).join("/")})`)
     .join("\n");
 
-  const prompt = `You are CompassOS, a personal AI career companion for a 1st-year CSE/AI student in India.
+  const prompt = `You are Skillo, a personal AI career companion for a 1st-year CSE/AI student in India.
 Diagnose their real starting point and generate a synchronized Week 1 sprint.
 
 Student context:
@@ -733,7 +733,7 @@ export async function replanDiff(
     .map((h) => `${h.id}: ${h.title} (${h.platform}, ${h.deadline}, teamSize: ${h.teamSize ?? "1-3"})`)
     .join("\n");
 
-  const prompt = `You are CompassOS, an adaptive weekly AI career planner.
+  const prompt = `You are Skillo, an adaptive weekly AI career planner.
 Re-plan the student's current sprint based on the new constraint or milestone progression.
 For each item (skillTask, projectMilestone, matchedOpportunity), assign a diffTag from:
 KEPT, SCOPED_DOWN, SWAPPED, UPDATED, ADDED, DROPPED
@@ -843,7 +843,7 @@ export function buildVerifyPrompt(input: VerifyProofInput): string {
     ? `Source: ${input.proofInput}\n${input.repoSnippet}`
     : input.proofInput;
 
-  return `You are CompassOS Proof-of-Work Verifier.
+  return `You are Skillo Proof-of-Work Verifier.
 Evaluate whether the student's submission genuinely satisfies this week's acceptance criteria.
 
 Acceptance Criteria:

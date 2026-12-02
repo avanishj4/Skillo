@@ -1,6 +1,6 @@
 # AI-Powered Career OS — MVP Specification
 
-**Working Title:** CompassOS (Weekly AI Career Companion)  
+**Working Title:** Skillo (Weekly AI Career Companion)  
 **Target Event:** Solo Hackathon (Submission Deadline: Tomorrow 9:00 PM; targeting Top-10 Early Submitter Award + Best Overall Demo)  
 **Status:** Tightened MVP (Approved for Build)
 
@@ -17,7 +17,7 @@ First-year CSE/AI students at tier-2/3 Indian colleges realize early that skills
 Build a stateful personal AI career companion that diagnoses a student's real starting point, generates one synchronized weekly sprint (skill + project + hackathon), adapts live when real-world college constraints hit, and verifies actual proof of work.
 
 ### Mapping to the Official 8 Building Blocks
-Rather than diluting 8 hours across all 8 blocks, CompassOS focuses deeply on the 4 action blocks wired together by Block 8:
+Rather than diluting 8 hours across all 8 blocks, Skillo focuses deeply on the 4 action blocks wired together by Block 8:
 - **Block 2 (Roadmap):** Scoped into an adaptive, milestone-driven weekly trajectory rather than a static 4-year wall of text.
 - **Block 3 (Learn & Upskill):** 1 targeted micro-skill + quick diagnostic probe per week.
 - **Block 4 (Build & Showcase):** 1 weekend-sized project milestone tied to the weekly skill + GitHub verification.

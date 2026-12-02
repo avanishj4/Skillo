@@ -1,7 +1,15 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { ArrowRight, Clock, Github, Loader2, Sparkles, Target } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  AlertCircle,
+  Check,
+  Clock,
+  Github,
+  Loader2,
+  Sparkles,
+  Target,
+} from "lucide-react";
 import { PROBE_BANK } from "@/data/probe-bank";
 import type {
   AcademicMode,
@@ -18,13 +26,13 @@ interface DiagnosticIntakeProps {
     sprint: WeeklySprint;
     mode: SprintMode;
   }) => void;
-  onLoadAaravDemo: () => void;
+  onLoadSampleScenario: () => void;
 }
 
-const ROLES: TargetRole[] = [
-  "AI/ML Engineer",
-  "Full-Stack AI Builder",
-  "Data & Analytics",
+const ROLES: Array<{ value: TargetRole; hint: string }> = [
+  { value: "AI/ML Engineer", hint: "NumPy, ML pipelines, model eval" },
+  { value: "Full-Stack AI Builder", hint: "Next.js, APIs, LLM workflows" },
+  { value: "Data & Analytics", hint: "SQL, Pandas, exploratory metrics" },
 ];
 
 const ACADEMIC_MODES: AcademicMode[] = [
@@ -41,7 +49,7 @@ const PROGRESS_STEPS = [
 
 export function DiagnosticIntake({
   onComplete,
-  onLoadAaravDemo,
+  onLoadSampleScenario,
 }: DiagnosticIntakeProps) {
   const [name, setName] = useState("");
   const [targetRole, setTargetRole] = useState<TargetRole>("AI/ML Engineer");
@@ -54,6 +62,9 @@ export function DiagnosticIntake({
   const [error, setError] = useState<string | null>(null);
 
   const questions = PROBE_BANK[targetRole];
+  const answeredCount = questions.filter(
+    (q) => typeof probeAnswers[q.id] === "number"
+  ).length;
 
   useEffect(() => {
     if (!isSubmitting) {
@@ -62,12 +73,11 @@ export function DiagnosticIntake({
     }
     const timer = setInterval(() => {
       setStepIdx((prev) => (prev + 1) % PROGRESS_STEPS.length);
-    }, 1800);
+    }, 1700);
     return () => clearInterval(timer);
   }, [isSubmitting]);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submitDiagnostic() {
     setError(null);
     setIsSubmitting(true);
 
@@ -87,283 +97,310 @@ export function DiagnosticIntake({
         body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Failed to generate Week 1 sprint.");
-        setIsSubmitting(false);
+      if (!res.ok || !data.profile || !data.sprint) {
+        setError(
+          data.error || "Could not generate your Week 1 sprint. Please try again."
+        );
         return;
       }
-      onComplete(data);
+      onComplete({
+        profile: data.profile,
+        sprint: data.sprint,
+        mode: data.mode ?? "fallback",
+      });
     } catch {
-      setError("Network error while diagnosing. Please try again.");
+      setError("Network error while running diagnostic. Check your connection and retry.");
+    } finally {
       setIsSubmitting(false);
     }
   }
 
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    void submitDiagnostic();
+  }
+
   return (
-    <div className="max-w-4xl mx-auto px-4 md:px-6 py-8 md:py-10 space-y-6">
-      {/* First-Visit Judge / Student Fast-Path Banner */}
-      <section className="rounded-xl border border-border bg-bg-surface p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="max-w-[920px] mx-auto px-4 md:px-6 lg:px-8 py-8 md:py-10 space-y-6">
+      {/* Focused Header */}
+      <section className="rounded-xl border border-border bg-bg-surface p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-primary">
-            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            1-Click Demo Persona
-          </div>
-          <h2 className="text-lg font-semibold text-text-primary">
-            Short on time? Load Aarav&apos;s Week 1 Mission Control
-          </h2>
-          <p className="text-sm text-text-secondary">
-            Jump straight into a calibrated B.Tech CSE 1st-year profile to test
-            live constraint re-planning and GitHub proof verification.
+          <h1 className="text-xl md:text-2xl font-bold tracking-[-0.015em] text-text-primary">
+            60-Second Reality Diagnostic
+          </h1>
+          <p className="text-sm text-text-secondary max-w-[54ch]">
+            Calibrate your real starting point with a quick track probe and
+            optional GitHub check to build your Week 1 sprint.
           </p>
         </div>
+
         <button
           type="button"
           disabled={isSubmitting}
-          onClick={onLoadAaravDemo}
-          className="min-h-[44px] px-4 py-2.5 rounded-md text-sm font-semibold bg-accent text-white hover:bg-accent-hover transition-colors shrink-0 disabled:opacity-50 cursor-pointer"
+          onClick={onLoadSampleScenario}
+          className="min-h-[40px] shrink-0 px-4 py-2 rounded-lg text-sm font-semibold border border-border bg-bg-subtle text-text-primary hover:bg-primary-soft hover:border-primary hover:text-primary-soft-ink disabled:opacity-50 inline-flex items-center justify-center gap-2"
         >
-          Load Aarav Demo
+          <Sparkles className="w-4 h-4 text-accent" aria-hidden="true" />
+          Try Aarav Demo
         </button>
       </section>
 
-      {/* 60-Second Reality Diagnostic Form */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-xl border border-border bg-bg-surface p-5 md:p-7 space-y-6"
+        className="rounded-xl border border-border bg-bg-surface p-5 md:p-7 space-y-7"
       >
-        <div className="border-b border-border pb-4">
-          <p className="text-xs font-mono uppercase tracking-wider text-primary font-semibold">
-            60-Second Reality Diagnostic
-          </p>
-          <h1 className="text-2xl md:text-3xl font-bold text-text-primary mt-1 tracking-tight">
-            Calibrate your real starting point
-          </h1>
-          <p className="text-sm text-text-secondary mt-1">
-            No 4-year wall of text. Answer 3 quick probes and get one
-            synchronized sprint for <strong>this week</strong>.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div>
-            <label
-              htmlFor="student-name"
-              className="block text-sm font-medium text-text-primary mb-1.5"
-            >
-              Your Name <span className="text-text-muted">(optional)</span>
-            </label>
-            <input
-              id="student-name"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Aarav, Priya, Rohan"
-              disabled={isSubmitting}
-              className="w-full min-h-[44px] px-3 py-2 rounded-md border border-border bg-bg-surface text-text-primary text-sm focus:outline-none focus:border-primary"
-            />
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
+            <div>
+              <h2 className="text-base font-semibold text-text-primary">
+                Your Track &amp; Weekly Capacity
+              </h2>
+              <p className="text-xs text-text-muted">
+                No self-reported skill sliders — calibrated by your answers
+                below.
+              </p>
+            </div>
+            <span className="text-xs font-mono text-text-muted tabular-nums">
+              {answeredCount}/{questions.length} probe answered
+            </span>
           </div>
 
-          <div>
-            <label
-              htmlFor="github-username"
-              className="block text-sm font-medium text-text-primary mb-1.5"
+          {error && (
+            <div
+              role="alert"
+              className="rounded-lg border border-error-border bg-error-bg px-4 py-3 text-sm text-error-ink flex flex-wrap items-center justify-between gap-3"
             >
-              GitHub Username <span className="text-text-muted">(optional)</span>
-            </label>
-            <div className="relative">
-              <Github
-                className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2"
-                aria-hidden="true"
-              />
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void submitDiagnostic()}
+                  disabled={isSubmitting}
+                  className="px-3 py-1.5 rounded-md text-xs font-semibold bg-error-ink text-white hover:opacity-90"
+                >
+                  Retry
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setError(null)}
+                  className="px-2 py-1.5 text-xs font-mono underline"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Identity & GitHub */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <label className="block space-y-1.5">
+              <span className="text-sm font-medium text-text-primary">
+                First Name (optional)
+              </span>
               <input
-                id="github-username"
+                type="text"
+                value={name}
+                disabled={isSubmitting}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g., Aarav"
+                className="w-full min-h-[44px] rounded-md border border-border bg-bg-surface px-3 text-sm text-text-primary placeholder:text-text-muted focus:border-primary"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-sm font-medium text-text-primary inline-flex items-center gap-1.5">
+                <Github className="w-4 h-4 text-text-muted" aria-hidden="true" />
+                GitHub Username (optional)
+              </span>
+              <input
                 type="text"
                 value={githubUsername}
-                onChange={(e) => setGithubUsername(e.target.value)}
-                placeholder="e.g. octocat (leave blank if Day-0)"
                 disabled={isSubmitting}
-                className="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-md border border-border bg-bg-surface text-text-primary text-sm font-mono focus:outline-none focus:border-primary"
+                onChange={(e) => setGithubUsername(e.target.value)}
+                placeholder="Leave blank if Day-0"
+                className="w-full min-h-[44px] rounded-md border border-border bg-bg-surface px-3 text-sm font-mono text-text-primary placeholder:text-text-muted focus:border-primary"
               />
-            </div>
+            </label>
           </div>
-        </div>
 
-        {/* Target Career Role */}
-        <div className="space-y-2">
-          <label className="block text-sm font-medium text-text-primary">
-            <span className="inline-flex items-center gap-1.5">
+          {/* Target Career Track */}
+          <div className="space-y-2.5">
+            <span className="text-sm font-medium text-text-primary inline-flex items-center gap-1.5">
               <Target className="w-4 h-4 text-primary" aria-hidden="true" />
               Target Career Direction
             </span>
-          </label>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {ROLES.map((role) => {
-              const active = targetRole === role;
-              return (
-                <button
-                  key={role}
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={() => {
-                    setTargetRole(role);
-                    setProbeAnswers({});
-                  }}
-                  className={`min-h-[44px] px-3.5 py-2.5 rounded-md text-sm font-medium border text-left transition-colors cursor-pointer ${
-                    active
-                      ? "bg-primary-soft border-primary text-primary-soft-ink"
-                      : "bg-bg-surface border-border text-text-primary hover:bg-bg-subtle"
-                  }`}
-                >
-                  {role}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Weekly Hours + Academic Mode */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label
-                htmlFor="weekly-hours"
-                className="text-sm font-medium text-text-primary inline-flex items-center gap-1.5"
-              >
-                <Clock className="w-4 h-4 text-primary" aria-hidden="true" />
-                Realistic Weekly Hours
-              </label>
-              <span className="text-sm font-mono font-semibold text-primary tabular-nums">
-                {weeklyHours} hrs/wk
-              </span>
-            </div>
-            <input
-              id="weekly-hours"
-              type="range"
-              min={3}
-              max={20}
-              value={weeklyHours}
-              disabled={isSubmitting}
-              onChange={(e) => setWeeklyHours(Number(e.target.value))}
-              className="w-full accent-[var(--color-primary)] cursor-pointer"
-            />
-            <div className="flex justify-between text-xs text-text-muted font-mono tabular-nums">
-              <span>3 hrs (crunch)</span>
-              <span>10 hrs</span>
-              <span>20 hrs</span>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-text-primary">
-              College Schedule This Week
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {ACADEMIC_MODES.map((m) => {
-                const active = academicMode === m;
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {ROLES.map((role) => {
+                const selected = targetRole === role.value;
                 return (
                   <button
-                    key={m}
+                    key={role.value}
                     type="button"
                     disabled={isSubmitting}
-                    onClick={() => setAcademicMode(m)}
-                    className={`min-h-[44px] px-2.5 py-2 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
-                      active
+                    onClick={() => {
+                      setTargetRole(role.value);
+                      setProbeAnswers({});
+                    }}
+                    className={`min-h-[64px] rounded-lg border px-3.5 py-2.5 text-left transition-colors ${
+                      selected
                         ? "bg-primary-soft border-primary text-primary-soft-ink"
-                        : "bg-bg-surface border-border text-text-secondary hover:bg-bg-subtle"
+                        : "bg-bg-surface border-border text-text-primary hover:bg-bg-subtle hover:border-border-strong"
                     }`}
                   >
-                    {m}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold">{role.value}</span>
+                      {selected && (
+                        <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      )}
+                    </div>
+                    <p
+                      className={`text-xs mt-1 ${
+                        selected ? "text-primary-soft-ink/85" : "text-text-muted"
+                      }`}
+                    >
+                      {role.hint}
+                    </p>
                   </button>
                 );
               })}
             </div>
           </div>
-        </div>
 
-        {/* Static 3-Question Track Probe */}
-        <div className="space-y-4 pt-2 border-t border-border">
-          <div>
-            <h3 className="text-base font-semibold text-text-primary">
-              Quick 3-Question Calibration ({targetRole})
-            </h3>
-            <p className="text-xs text-text-muted">
-              Used to pinpoint real skill gaps before generating Week 1.
-            </p>
+          {/* Weekly Hours & Academic Schedule */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="space-y-2 rounded-lg border border-border bg-bg-subtle/60 p-4">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="weekly-hours-slider"
+                  className="text-sm font-medium text-text-primary inline-flex items-center gap-1.5"
+                >
+                  <Clock className="w-4 h-4 text-primary" aria-hidden="true" />
+                  Realistic Weekly Hours
+                </label>
+                <span className="text-sm font-mono font-semibold text-primary tabular-nums">
+                  {weeklyHours} hrs/wk
+                </span>
+              </div>
+              <input
+                id="weekly-hours-slider"
+                type="range"
+                min={3}
+                max={20}
+                value={weeklyHours}
+                disabled={isSubmitting}
+                onChange={(e) => setWeeklyHours(Number(e.target.value))}
+                className="w-full accent-primary cursor-pointer"
+              />
+              <div className="flex justify-between text-xs font-mono text-text-muted tabular-nums">
+                <span>3 hrs (crunch)</span>
+                <span>10 hrs</span>
+                <span>20 hrs</span>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 flex flex-col justify-center">
+              <span className="text-sm font-medium text-text-primary block">
+                Current College Week
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {ACADEMIC_MODES.map((mode) => {
+                  const selected = academicMode === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => setAcademicMode(mode)}
+                      className={`min-h-[44px] rounded-md border px-2.5 py-2 text-xs font-medium text-center leading-tight ${
+                        selected
+                          ? "bg-primary-soft border-primary text-primary-soft-ink font-semibold"
+                          : "bg-bg-surface border-border text-text-secondary hover:bg-bg-subtle hover:border-border-strong"
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
-          <div className="space-y-4">
-            {questions.map((q, idx) => (
-              <fieldset
-                key={q.id}
-                className="rounded-lg border border-border bg-bg-subtle/60 p-4 space-y-2.5"
-              >
-                <legend className="text-sm font-medium text-text-primary px-1">
-                  {idx + 1}. {q.question}
-                </legend>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {q.options.map((opt, optIdx) => {
-                    const selected = probeAnswers[q.id] === optIdx;
-                    return (
-                      <label
-                        key={optIdx}
-                        className={`flex items-start gap-2.5 p-2.5 rounded-md border text-sm cursor-pointer transition-colors ${
-                          selected
-                            ? "bg-bg-surface border-primary text-text-primary font-medium"
-                            : "bg-bg-surface/70 border-border text-text-secondary hover:border-border-strong"
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name={q.id}
-                          checked={selected}
-                          disabled={isSubmitting}
-                          onChange={() =>
+          {/* 3-Question Track Probe */}
+          <div className="space-y-4 pt-2 border-t border-border">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="text-base font-semibold text-text-primary">
+                Quick Calibration Probe — {targetRole}
+              </h3>
+              <span className="text-xs text-text-muted">
+                Pinpoints your highest-leverage Week 1 gap
+              </span>
+            </div>
+
+            <div className="space-y-4">
+              {questions.map((q, qIdx) => (
+                <fieldset
+                  key={q.id}
+                  disabled={isSubmitting}
+                  className="rounded-lg border border-border bg-bg-subtle/50 p-4"
+                >
+                  <legend className="text-sm font-medium text-text-primary leading-snug mb-3 float-left w-full">
+                    <span className="font-mono text-xs text-primary mr-2 tabular-nums">
+                      Q{qIdx + 1}
+                    </span>
+                    {q.question}
+                  </legend>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 clear-both">
+                    {q.options.map((opt, optIdx) => {
+                      const chosen = probeAnswers[q.id] === optIdx;
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() =>
                             setProbeAnswers((prev) => ({
                               ...prev,
                               [q.id]: optIdx,
                             }))
                           }
-                          className="mt-0.5 accent-[var(--color-primary)]"
-                        />
-                        <span>{opt}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            ))}
+                          className={`min-h-[44px] rounded-md border px-3 py-2 text-left text-xs leading-snug ${
+                            chosen
+                              ? "bg-primary text-white border-primary font-medium"
+                              : "bg-bg-surface border-border text-text-secondary hover:bg-bg-subtle hover:border-border-strong"
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              ))}
+            </div>
           </div>
-        </div>
 
-        {error && (
-          <div
-            role="alert"
-            className="rounded-md border border-error-border bg-error-bg px-3.5 py-2.5 text-sm text-error-ink"
-          >
-            {error}
+          <div className="pt-2 flex flex-wrap items-center justify-between gap-4">
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="min-h-[48px] px-6 py-3 rounded-lg text-sm font-semibold bg-primary text-white hover:bg-primary-hover disabled:opacity-50 inline-flex items-center gap-2"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  <span>{PROGRESS_STEPS[stepIdx]}</span>
+                </>
+              ) : (
+                <span>Calibrate &amp; Build Week 1 Sprint</span>
+              )}
+            </button>
+
+            <span className="text-xs text-text-muted">
+              Saved locally in your browser. No sign-up required.
+            </span>
           </div>
-        )}
-
-        <div className="flex items-center justify-end pt-2">
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="min-h-[44px] px-5 py-2.5 rounded-md text-sm font-semibold bg-primary text-white hover:bg-primary-hover transition-colors disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-2 cursor-pointer"
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                <span>{PROGRESS_STEPS[stepIdx]}</span>
-              </>
-            ) : (
-              <>
-                <span>Generate Week 1 Sprint</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </>
-            )}
-          </button>
-        </div>
-      </form>
+        </form>
     </div>
   );
 }

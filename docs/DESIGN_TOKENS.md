@@ -1,4 +1,4 @@
-# CompassOS Design System & Tokens
+# Skillo Design System & Tokens
 
 > **Domain:** Weekly AI Career Companion ("Weekly Mission Control") for first-year CSE/AI students  
 > **Visual Direction:** Precision Editorial Mission Control — calm, high-clarity paper-and-ink light mode with deep teal focus, warm burnt-orange action accents, crisp hairline borders, and zero generic purple/neon AI gradients.  

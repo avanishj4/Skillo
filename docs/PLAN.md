@@ -1,8 +1,8 @@
-# CompassOS Implementation Plan
+# Skillo Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build CompassOS, a stateful AI Career Companion ("Weekly Mission Control") for first-year CSE/AI students with a 60-second diagnostic, adaptive constraint re-planning (`replanDiff`), GitHub/code proof-of-work verification (`verifyProof`), and a curated India-focused hackathon scout.
+**Goal:** Build Skillo, a stateful AI Career Companion ("Weekly Mission Control") for first-year CSE/AI students with a 60-second diagnostic, adaptive constraint re-planning (`replanDiff`), GitHub/code proof-of-work verification (`verifyProof`), and a curated India-focused hackathon scout.
 
 **Architecture:** Single Next.js App Router (TypeScript, `output: 'standalone'`) application with stateless API routes (`/api/diagnose`, `/api/replan`, `/api/verify`, `/api/hackathons`) backed by `@google/genai` structured JSON outputs, GitHub Public REST API with 5-step deterministic pre-checks, static `data/hackathons-cache.json`, and client-side `localStorage` persistence.
 

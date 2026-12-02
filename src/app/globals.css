@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
 @import "tailwindcss";
 
 :root {
@@ -71,8 +70,9 @@
   --color-radar-grid: #cbd5e1;
 
   /* Typography */
-  --font-sans-stack: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono-stack: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display-stack: var(--font-display), "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans-stack: var(--font-sans-google), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono-stack: var(--font-mono-google), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Spacing (4px base) */
   --space-1: 0.25rem;
@@ -156,6 +156,7 @@
   --color-diff-dropped-ink: var(--color-diff-dropped-ink);
 
   --font-sans: var(--font-sans-stack);
+  --font-display: var(--font-display-stack);
   --font-mono: var(--font-mono-stack);
 
   --radius-sm: var(--radius-sm);
@@ -176,6 +177,13 @@
     min-height: 100vh;
     background-color: var(--color-bg-canvas);
     color: var(--color-text-primary);
+    font-family: var(--font-sans-stack);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display-stack);
   }
 
   button,
@@ -194,6 +202,16 @@
     outline-offset: 2px;
   }
 
+  ::selection {
+    background-color: var(--color-primary-soft);
+    color: var(--color-primary-soft-ink);
+  }
+
+  input,
+  textarea {
+    caret-color: var(--color-primary);
+  }
+
   button:disabled,
   [aria-disabled="true"] {
     cursor: not-allowed;
@@ -203,6 +221,21 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+@keyframes landingEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.landing-enter {
+  animation: landingEnter var(--duration-normal) var(--ease-standard) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

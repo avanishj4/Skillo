@@ -24,7 +24,7 @@ export function clearRepoCache(): void {
 function buildHeaders(): HeadersInit {
   const headers: Record<string, string> = {
     Accept: "application/vnd.github+json",
-    "User-Agent": "CompassOS-Career-Companion",
+    "User-Agent": "Skillo-Career-Companion",
   };
   const token = process.env.GITHUB_TOKEN;
   if (token && token.trim()) {
