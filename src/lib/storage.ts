@@ -1,0 +1,94 @@
+import type {
+  CompassState,
+  SkillRadar,
+  StudentProfile,
+  VerificationLog,
+  WeeklySprint,
+} from "@/lib/types";
+
+export interface StorageAdapter {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+const KEYS = {
+  profile: "compass_profile",
+  sprint: "compass_sprint",
+  logs: "compass_logs",
+} as const;
+
+function getDefaultStorage(): StorageAdapter | null {
+  if (typeof window === "undefined" || !window.localStorage) {
+    return null;
+  }
+  return window.localStorage;
+}
+
+function safeParse<T>(raw: string | null): T | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function loadCompassState(
+  storage: StorageAdapter | null = getDefaultStorage()
+): CompassState {
+  if (!storage) {
+    return { profile: null, sprint: null, logs: [] };
+  }
+
+  const profile = safeParse<StudentProfile>(storage.getItem(KEYS.profile));
+  const sprint = safeParse<WeeklySprint>(storage.getItem(KEYS.sprint));
+  const parsedLogs = safeParse<VerificationLog[]>(storage.getItem(KEYS.logs));
+  const logs = Array.isArray(parsedLogs) ? parsedLogs : [];
+
+  return { profile, sprint, logs };
+}
+
+export function saveCompassState(
+  state: CompassState,
+  storage: StorageAdapter | null = getDefaultStorage()
+): void {
+  if (!storage) return;
+
+  if (state.profile) {
+    storage.setItem(KEYS.profile, JSON.stringify(state.profile));
+  } else {
+    storage.removeItem(KEYS.profile);
+  }
+
+  if (state.sprint) {
+    storage.setItem(KEYS.sprint, JSON.stringify(state.sprint));
+  } else {
+    storage.removeItem(KEYS.sprint);
+  }
+
+  storage.setItem(KEYS.logs, JSON.stringify(state.logs));
+}
+
+export function resetCompassState(
+  storage: StorageAdapter | null = getDefaultStorage()
+): void {
+  if (!storage) return;
+  storage.removeItem(KEYS.profile);
+  storage.removeItem(KEYS.sprint);
+  storage.removeItem(KEYS.logs);
+}
+
+export function applyRadarDelta(
+  current: SkillRadar,
+  delta: Partial<SkillRadar>
+): SkillRadar {
+  const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
+  return {
+    logic: clamp(current.logic + (delta.logic ?? 0)),
+    mlFoundations: clamp(current.mlFoundations + (delta.mlFoundations ?? 0)),
+    projects: clamp(current.projects + (delta.projects ?? 0)),
+    shipping: clamp(current.shipping + (delta.shipping ?? 0)),
+    competition: clamp(current.competition + (delta.competition ?? 0)),
+  };
+}
