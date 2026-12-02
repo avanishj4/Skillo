@@ -4,17 +4,21 @@ import { useEffect, useState } from "react";
 import { TopBar } from "@/components/TopBar";
 import { DiagnosticIntake } from "@/components/DiagnosticIntake";
 import { MissionControl } from "@/components/MissionControl";
+import { ProofVerifier } from "@/components/ProofVerifier";
+import { HackathonScout } from "@/components/HackathonScout";
 import {
   AARAV_DEMO_LOGS,
   AARAV_DEMO_PROFILE,
   AARAV_DEMO_SPRINT,
 } from "@/data/aarav-demo";
 import {
+  applyRadarDelta,
   loadCompassState,
   resetCompassState,
   saveCompassState,
 } from "@/lib/storage";
 import type {
+  MatchedOpportunity,
   SkillRadar,
   SprintMode,
   StudentProfile,
@@ -31,6 +35,10 @@ export default function HomePage() {
   const [isBusy, setIsBusy] = useState(false);
   const [pinnedNeedsRealign, setPinnedNeedsRealign] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [verifyTarget, setVerifyTarget] = useState<"skill" | "project" | null>(
+    null
+  );
+  const [scoutOpen, setScoutOpen] = useState(false);
 
   useEffect(() => {
     const saved = loadCompassState();
@@ -58,6 +66,8 @@ export default function HomePage() {
   function handleLoadAaravDemo() {
     setStatusNotice(null);
     setPinnedNeedsRealign(false);
+    setVerifyTarget(null);
+    setScoutOpen(false);
     setProfile(AARAV_DEMO_PROFILE);
     setBaselineRadar(AARAV_DEMO_PROFILE.skillRadar);
     setSprint(AARAV_DEMO_SPRINT);
@@ -68,6 +78,8 @@ export default function HomePage() {
   function handleReset() {
     setStatusNotice(null);
     setPinnedNeedsRealign(false);
+    setVerifyTarget(null);
+    setScoutOpen(false);
     setProfile(null);
     setBaselineRadar(null);
     setSprint(null);
@@ -128,6 +140,53 @@ export default function HomePage() {
     }
   }
 
+  function handleVerifyResult(log: VerificationLog) {
+    if (!profile || !sprint) return;
+    const nextLogs = [log, ...logs];
+
+    if (log.verdict === "VERIFIED") {
+      const nextProfile: StudentProfile = {
+        ...profile,
+        skillRadar: applyRadarDelta(profile.skillRadar, log.radarDelta),
+      };
+      const nextSprint: WeeklySprint = {
+        ...sprint,
+        skillTask:
+          log.milestoneType === "skill"
+            ? { ...sprint.skillTask, status: "verified" }
+            : sprint.skillTask,
+        projectMilestone:
+          log.milestoneType === "project"
+            ? { ...sprint.projectMilestone, status: "verified" }
+            : sprint.projectMilestone,
+      };
+      setProfile(nextProfile);
+      setSprint(nextSprint);
+      setLogs(nextLogs);
+      persist(nextProfile, nextSprint, nextLogs);
+    } else {
+      setLogs(nextLogs);
+      persist(profile, sprint, nextLogs);
+    }
+  }
+
+  function handlePinOpportunity(opp: MatchedOpportunity) {
+    if (!profile || !sprint) return;
+    const nextSprint: WeeklySprint = {
+      ...sprint,
+      matchedOpportunity: {
+        ...opp,
+        source: "cache",
+        diffTag: "SWAPPED",
+        diffReason: "Pinned from Curated Hackathon Scout.",
+      },
+    };
+    setSprint(nextSprint);
+    setPinnedNeedsRealign(true);
+    setScoutOpen(false);
+    persist(profile, nextSprint, logs);
+  }
+
   if (!hydrated) {
     return (
       <div className="min-h-screen bg-bg-canvas">
@@ -176,25 +235,38 @@ export default function HomePage() {
             onLoadAaravDemo={handleLoadAaravDemo}
           />
         ) : (
-          <MissionControl
-            profile={profile}
-            baselineRadar={baselineRadar ?? profile.skillRadar}
-            sprint={sprint}
-            logs={logs}
-            isBusy={isBusy}
-            pinnedNeedsRealign={pinnedNeedsRealign}
-            onReplan={handleReplan}
-            onOpenVerify={(milestoneType) =>
-              setStatusNotice(
-                `Proof-of-Work Verifier for "${milestoneType}" will open in Milestone 3.`
-              )
-            }
-            onOpenScout={() =>
-              setStatusNotice(
-                "Curated Hackathon Scout drawer will open in Milestone 3."
-              )
-            }
-          />
+          <>
+            <MissionControl
+              profile={profile}
+              baselineRadar={baselineRadar ?? profile.skillRadar}
+              sprint={sprint}
+              logs={logs}
+              isBusy={isBusy}
+              pinnedNeedsRealign={pinnedNeedsRealign}
+              onReplan={handleReplan}
+              onOpenVerify={(milestoneType) => setVerifyTarget(milestoneType)}
+              onOpenScout={() => setScoutOpen(true)}
+            />
+
+            {verifyTarget && (
+              <ProofVerifier
+                profile={profile}
+                sprint={sprint}
+                milestoneType={verifyTarget}
+                onClose={() => setVerifyTarget(null)}
+                onResult={handleVerifyResult}
+              />
+            )}
+
+            {scoutOpen && (
+              <HackathonScout
+                profile={profile}
+                activeOpportunityId={sprint.matchedOpportunity.id}
+                onClose={() => setScoutOpen(false)}
+                onPinOpportunity={handlePinOpportunity}
+              />
+            )}
+          </>
         )}
       </main>
     </div>
