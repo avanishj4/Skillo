@@ -32,8 +32,10 @@ describe("GitHub 5-step deterministic pre-check & cache", () => {
       mockFetch
     );
     expect(res.status).toBe("NOT_FOUND");
-    expect(res.message).toContain("Repository not found or private");
-    expect(res.message).toContain("Code/Explanation");
+    if (res.status === "NOT_FOUND") {
+      expect(res.message).toContain("Repository not found or private");
+      expect(res.message).toContain("Code/Explanation");
+    }
   });
 
   it("step 3: handles 403/429 rate limit without penalizing student", async () => {
@@ -44,7 +46,9 @@ describe("GitHub 5-step deterministic pre-check & cache", () => {
       mockFetch
     );
     expect(res.status).toBe("RATE_LIMITED");
-    expect(res.message).toContain("Code/Explanation");
+    if (res.status === "RATE_LIMITED") {
+      expect(res.message).toContain("Code/Explanation");
+    }
   });
 
   it("step 4a: returns deterministic NEEDS_WORK for empty repo", async () => {
@@ -60,7 +64,9 @@ describe("GitHub 5-step deterministic pre-check & cache", () => {
       mockFetch
     );
     expect(res.status).toBe("NEEDS_WORK");
-    expect(res.feedback).toContain("empty");
+    if (res.status === "NEEDS_WORK") {
+      expect(res.feedback).toContain("empty");
+    }
   });
 
   it("step 4b: returns deterministic NEEDS_WORK for fork with no own commits", async () => {
@@ -88,7 +94,9 @@ describe("GitHub 5-step deterministic pre-check & cache", () => {
       mockFetch
     );
     expect(res.status).toBe("NEEDS_WORK");
-    expect(res.feedback?.toLowerCase()).toContain("fork");
+    if (res.status === "NEEDS_WORK") {
+      expect(res.feedback.toLowerCase()).toContain("fork");
+    }
   });
 
   it("step 5: fetches tree, README, up to 3 truncated files, and caches by URL", async () => {
@@ -138,8 +146,10 @@ describe("GitHub 5-step deterministic pre-check & cache", () => {
       mockFetch
     );
     expect(first.status).toBe("READY");
-    expect(first.repoContext?.keyFiles.length).toBeLessThanOrEqual(3);
-    expect(first.repoContext?.readme).toContain("Notes RAG");
+    if (first.status === "READY") {
+      expect(first.repoContext.keyFiles.length).toBeLessThanOrEqual(3);
+      expect(first.repoContext.readme).toContain("Notes RAG");
+    }
 
     const countAfterFirst = fetchCount;
     const second = await inspectRepoForVerification(
