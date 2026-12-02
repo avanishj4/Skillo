@@ -20,8 +20,11 @@ import {
 } from "@/lib/storage";
 import type {
   MatchedOpportunity,
+  SkillCheckResults,
+  SkillLevel,
   SkillRadar,
   SprintMode,
+  StreamId,
   StudentProfile,
   VerificationLog,
   WeeklySprint,
@@ -45,6 +48,7 @@ export default function HomePage() {
     null
   );
   const [scoutOpen, setScoutOpen] = useState(false);
+  const [profileNeedsPlanUpdate, setProfileNeedsPlanUpdate] = useState(false);
 
   useEffect(() => {
     const saved = loadCompassState();
@@ -142,10 +146,10 @@ export default function HomePage() {
         if (mode === "realign") setPinnedNeedsRealign(false);
         persist(profile, data.sprint, logs);
       } else {
-        setReplanError(data.error || "Could not re-plan sprint. Please retry.");
+        setReplanError(data.error || "Couldn't update your plan right now. Try again.");
       }
     } catch {
-      setReplanError("Network error during re-planning. Check your connection and retry.");
+      setReplanError("No internet connection. Check your network and try again.");
     } finally {
       setIsBusy(false);
     }
@@ -181,6 +185,135 @@ export default function HomePage() {
     }
   }
 
+  function handleSaveProfile(
+    patch: {
+      name: string;
+      stream: StreamId;
+      focusTopic?: string;
+      goal: string;
+      hoursPerWeek: number;
+      level: SkillLevel;
+      skillCheckResults?: SkillCheckResults;
+    },
+    planRelevantChanged: boolean
+  ) {
+    if (!profile) return;
+    const nextProfile: StudentProfile = {
+      ...profile,
+      name: patch.name,
+      stream: patch.stream,
+      focusTopic: patch.focusTopic ?? profile.focusTopic,
+      goal: patch.goal,
+      hoursPerWeek: patch.hoursPerWeek,
+      weeklyHours: patch.hoursPerWeek,
+      level: patch.level,
+      skillCheckResults: patch.skillCheckResults ?? profile.skillCheckResults,
+    };
+    setProfile(nextProfile);
+    if (planRelevantChanged) {
+      setProfileNeedsPlanUpdate(true);
+    }
+    persist(nextProfile, sprint, logs);
+  }
+
+  async function handleUpdatePlanFromProfile() {
+    if (!profile) return;
+    setIsBusy(true);
+    setReplanError(null);
+    try {
+      if (sprint) {
+        const focusLabel =
+          profile.focusTopic && profile.focusTopic.toLowerCase() !== "auto"
+            ? `Focus topic updated to ${profile.focusTopic}`
+            : `Let AI choose best topic for ${profile.stream ?? profile.targetRole}`;
+        const res = await fetch("/api/replan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            profile,
+            currentSprint: sprint,
+            constraint: `${focusLabel} (${profile.hoursPerWeek ?? profile.weeklyHours} hrs/week)`,
+            mode: "realign",
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.sprint) {
+          setSprint(data.sprint);
+          setProfileNeedsPlanUpdate(false);
+          persist(profile, data.sprint, logs);
+        } else {
+          setReplanError(data.error || "Couldn't update your plan right now. Try again.");
+        }
+      } else {
+        const res = await fetch("/api/diagnose", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: profile.name,
+            stream: profile.stream,
+            focusTopic: profile.focusTopic,
+            goal: profile.goal,
+            hoursPerWeek: profile.hoursPerWeek ?? profile.weeklyHours,
+            level: profile.level,
+            skillCheckResults: profile.skillCheckResults,
+            academicMode: profile.academicMode,
+            githubUsername: profile.githubUsername,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.profile && data.sprint) {
+          setProfile(data.profile);
+          setBaselineRadar(data.profile.skillRadar);
+          setSprint(data.sprint);
+          setProfileNeedsPlanUpdate(false);
+          persist(data.profile, data.sprint, logs);
+        } else {
+          setReplanError(data.error || "Couldn't update your plan right now. Try again.");
+        }
+      }
+    } catch {
+      setReplanError("No internet connection. Check your network and try again.");
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  function handleToggleChecklist(
+    section: "skill" | "project" | "hackathon",
+    itemId: string
+  ) {
+    if (!profile || !sprint) return;
+    const toggle = (items?: typeof sprint.skillTask.checklist) =>
+      items?.map((item) =>
+        item.id === itemId ? { ...item, done: !item.done } : item
+      );
+
+    const nextSprint: WeeklySprint = {
+      ...sprint,
+      skillTask:
+        section === "skill"
+          ? { ...sprint.skillTask, checklist: toggle(sprint.skillTask.checklist) }
+          : sprint.skillTask,
+      projectMilestone:
+        section === "project"
+          ? {
+              ...sprint.projectMilestone,
+              checklist: toggle(sprint.projectMilestone.checklist),
+            }
+          : sprint.projectMilestone,
+      matchedOpportunity:
+        section === "hackathon"
+          ? {
+              ...sprint.matchedOpportunity,
+              checklist: toggle(sprint.matchedOpportunity.checklist),
+            }
+          : sprint.matchedOpportunity,
+    };
+
+    setSprint(nextSprint);
+    persist(profile, nextSprint, logs);
+  }
+
   function handlePinOpportunity(opp: MatchedOpportunity) {
     if (!profile || !sprint) return;
     const nextSprint: WeeklySprint = {
@@ -189,7 +322,7 @@ export default function HomePage() {
         ...opp,
         source: "cache",
         diffTag: "SWAPPED",
-        diffReason: "Pinned from Curated Hackathon Scout.",
+        diffReason: "Added from Hackathons.",
       },
     };
     setSprint(nextSprint);
@@ -207,8 +340,8 @@ export default function HomePage() {
           onLoadSampleScenario={() => {}}
           onReset={() => {}}
         />
-        <div className="max-w-[1280px] mx-auto px-4 md:px-6 lg:px-8 py-12">
-          <div className="h-32 rounded-xl border border-border bg-bg-surface animate-pulse" />
+        <div className="max-w-[720px] mx-auto px-4 py-12">
+          <div className="h-40 rounded-2xl border border-border bg-bg-surface animate-pulse" />
         </div>
       </div>
     );
@@ -235,6 +368,7 @@ export default function HomePage() {
             <DiagnosticIntake
               onComplete={handleDiagnosticComplete}
               onLoadSampleScenario={handleLoadSampleScenario}
+              onBack={() => setShowDiagnostic(false)}
             />
           ) : (
             <LandingView
@@ -262,6 +396,11 @@ export default function HomePage() {
               onOpenVerify={(milestoneType) => setVerifyTarget(milestoneType)}
               onOpenScout={() => setScoutOpen(true)}
               onPinOpportunity={handlePinOpportunity}
+              onToggleChecklist={handleToggleChecklist}
+              profileNeedsPlanUpdate={profileNeedsPlanUpdate}
+              onSaveProfile={handleSaveProfile}
+              onUpdatePlanFromProfile={handleUpdatePlanFromProfile}
+              onDismissProfilePlanBanner={() => setProfileNeedsPlanUpdate(false)}
             />
 
             {verifyTarget && (

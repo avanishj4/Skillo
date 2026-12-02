@@ -3,6 +3,29 @@ export type TargetRole =
   | "Full-Stack AI Builder"
   | "Data & Analytics";
 
+export type StreamId =
+  | "ai-data"
+  | "web-app"
+  | "cybersecurity"
+  | "core-engineering"
+  | "not-sure";
+
+export type SkillLevel = 1 | 2 | 3;
+
+export interface SkillCheckAnswer {
+  questionId: string;
+  level: SkillLevel;
+  selectedIndex: number;
+  correct: boolean;
+}
+
+export interface SkillCheckResults {
+  levelReached: SkillLevel;
+  totalAnswered: number;
+  correctCount: number;
+  answers: SkillCheckAnswer[];
+}
+
 export type AcademicMode =
   | "Normal Week"
   | "Mid-Sem Crunch"
@@ -39,6 +62,12 @@ export interface GitHubSummary {
 export interface StudentProfile {
   id: string;
   name: string;
+  stream?: StreamId;
+  focusTopic?: string;
+  goal?: string;
+  hoursPerWeek?: number;
+  level?: SkillLevel;
+  skillCheckResults?: SkillCheckResults;
   collegeTier: string;
   year: string;
   targetRole: TargetRole;
@@ -50,11 +79,27 @@ export interface StudentProfile {
   diagnosedGaps: string[];
 }
 
+export interface PlanChecklistItem {
+  id: string;
+  text: string;
+  estMinutes?: number;
+  done: boolean;
+}
+
+export interface PlanResource {
+  label: string;
+  url: string;
+}
+
 export interface SkillTask {
   title: string;
   why: string;
   resourceUrl: string;
   estHours: number;
+  objectives?: string[];
+  checklist?: PlanChecklistItem[];
+  resources?: PlanResource[];
+  doneWhen?: string;
   status: TaskStatus;
   diffTag?: DiffTag;
   diffReason?: string;
@@ -65,6 +110,10 @@ export interface ProjectMilestone {
   deliverable: string;
   steps: string[];
   estHours: number;
+  checklist?: PlanChecklistItem[];
+  acceptanceCriteria?: string[];
+  stretchGoal?: string;
+  doneWhen?: string;
   status: TaskStatus;
   diffTag?: DiffTag;
   diffReason?: string;
@@ -82,6 +131,9 @@ export interface MatchedOpportunity {
   tags?: string[];
   beginnerFriendly?: boolean;
   teamSize?: string;
+  whoFor?: string;
+  whatToPrepare?: string;
+  checklist?: PlanChecklistItem[];
   diffTag?: DiffTag;
   diffReason?: string;
 }
@@ -123,12 +175,29 @@ export interface ProbeQuestion {
   correctIndex: 0 | 1 | 2 | 3;
 }
 
+export interface QuestionBankItem {
+  id: string;
+  stream: StreamId;
+  level: SkillLevel;
+  topic: string;
+  question: string;
+  options: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+  explanation: string;
+}
+
 export interface DiagnoseRequest {
   name?: string;
-  targetRole: TargetRole;
-  weeklyHours: number;
-  academicMode: AcademicMode;
-  probeAnswers: Record<string, number>;
+  stream?: StreamId;
+  focusTopic?: string;
+  goal?: string;
+  hoursPerWeek?: number;
+  level?: SkillLevel;
+  skillCheckResults?: SkillCheckResults;
+  targetRole?: TargetRole;
+  weeklyHours?: number;
+  academicMode?: AcademicMode;
+  probeAnswers?: Record<string, number>;
   githubUsername?: string;
 }
 

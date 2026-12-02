@@ -2,7 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { diagnoseAndPlan } from "@/lib/gemini";
 import { fetchGitHubProfileSummary } from "@/lib/github";
 import { scoreProbeAnswers } from "@/data/probe-bank";
-import type { AcademicMode, DiagnoseRequest, TargetRole } from "@/lib/types";
+import type {
+  AcademicMode,
+  DiagnoseRequest,
+  SkillLevel,
+  StreamId,
+  TargetRole,
+} from "@/lib/types";
 
 const VALID_ROLES: TargetRole[] = [
   "AI/ML Engineer",
@@ -10,11 +16,32 @@ const VALID_ROLES: TargetRole[] = [
   "Data & Analytics",
 ];
 
+const VALID_STREAMS: StreamId[] = [
+  "ai-data",
+  "web-app",
+  "cybersecurity",
+  "core-engineering",
+  "not-sure",
+];
+
 const VALID_MODES: AcademicMode[] = [
   "Normal Week",
   "Mid-Sem Crunch",
   "Lab/Exam Week",
 ];
+
+function streamToTargetRole(stream: StreamId): TargetRole {
+  switch (stream) {
+    case "web-app":
+    case "cybersecurity":
+      return "Full-Stack AI Builder";
+    case "ai-data":
+    case "core-engineering":
+    case "not-sure":
+    default:
+      return "AI/ML Engineer";
+  }
+}
 
 export async function POST(req: NextRequest) {
   let body: Partial<DiagnoseRequest>;
@@ -24,23 +51,41 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  if (!body.targetRole || !VALID_ROLES.includes(body.targetRole)) {
+  const stream =
+    body.stream && VALID_STREAMS.includes(body.stream) ? body.stream : undefined;
+
+  let targetRole: TargetRole | undefined;
+  if (body.targetRole) {
+    if (!VALID_ROLES.includes(body.targetRole)) {
+      return NextResponse.json(
+        {
+          error:
+            "targetRole must be one of: AI/ML Engineer, Full-Stack AI Builder, Data & Analytics",
+        },
+        { status: 400 }
+      );
+    }
+    targetRole = body.targetRole;
+  } else if (stream) {
+    targetRole = streamToTargetRole(stream);
+  }
+
+  if (!targetRole) {
     return NextResponse.json(
-      { error: "targetRole must be one of: AI/ML Engineer, Full-Stack AI Builder, Data & Analytics" },
+      { error: "Either stream or valid targetRole is required" },
       { status: 400 }
     );
   }
 
+  const rawHours = body.hoursPerWeek ?? body.weeklyHours;
   const weeklyHours =
-    typeof body.weeklyHours === "number" &&
-    body.weeklyHours >= 3 &&
-    body.weeklyHours <= 20
-      ? body.weeklyHours
+    typeof rawHours === "number" && rawHours >= 1 && rawHours <= 40
+      ? rawHours
       : null;
 
   if (weeklyHours === null) {
     return NextResponse.json(
-      { error: "weeklyHours must be a number between 3 and 20" },
+      { error: "weeklyHours / hoursPerWeek must be a number between 1 and 40" },
       { status: 400 }
     );
   }
@@ -55,7 +100,7 @@ export async function POST(req: NextRequest) {
       ? body.probeAnswers
       : {};
 
-  const probeResult = scoreProbeAnswers(body.targetRole, probeAnswers);
+  const probeResult = scoreProbeAnswers(targetRole, probeAnswers);
   const githubUsername =
     typeof body.githubUsername === "string" ? body.githubUsername.trim() : "";
 
@@ -63,13 +108,33 @@ export async function POST(req: NextRequest) {
     ? await fetchGitHubProfileSummary(githubUsername)
     : null;
 
+  const level: SkillLevel | undefined =
+    body.level === 1 || body.level === 2 || body.level === 3
+      ? body.level
+      : body.skillCheckResults?.levelReached;
+
+  const focusTopic =
+    typeof body.focusTopic === "string" && body.focusTopic.trim()
+      ? body.focusTopic.trim()
+      : undefined;
+
   const result = await diagnoseAndPlan({
     name: typeof body.name === "string" ? body.name : undefined,
-    targetRole: body.targetRole,
+    stream,
+    focusTopic,
+    goal: typeof body.goal === "string" ? body.goal.trim() : undefined,
+    hoursPerWeek: weeklyHours,
+    level,
+    skillCheckResults: body.skillCheckResults,
+    targetRole,
     weeklyHours,
     academicMode,
-    probeScore: probeResult.score,
-    probeTotal: probeResult.total,
+    probeScore: body.skillCheckResults
+      ? body.skillCheckResults.correctCount
+      : probeResult.score,
+    probeTotal: body.skillCheckResults
+      ? body.skillCheckResults.totalAnswered
+      : probeResult.total,
     weakTopics: probeResult.weakTopics,
     githubUsername,
     githubSummary,

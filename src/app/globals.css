@@ -1,30 +1,69 @@
 @import "tailwindcss";
 
 :root {
-  /* Surfaces & Ink */
-  --color-bg-canvas: #f6f8f8;
+  /* Neutral Scale (Clean Off-White Canvas + Pure White Forms) */
+  --color-bg-canvas: #f8f8fa;
   --color-bg-surface: #ffffff;
-  --color-bg-subtle: #eef3f3;
+  --color-bg-subtle: #f1f2f5;
 
-  --color-text-primary: #0f172a;
-  --color-text-secondary: #334155;
-  --color-text-muted: #52606d;
+  --color-text-primary: #1a1a1a;
+  --color-text-secondary: #404040;
+  --color-text-muted: #52525b;
 
-  --color-border: #d5e0df;
-  --color-border-strong: #94a3b8;
+  --color-border: #e4e4e7;
+  --color-border-strong: #a1a1aa;
+  --color-backdrop: rgba(26, 26, 26, 0.45);
 
-  /* Brand & Action */
-  --color-primary: #0f766e;
-  --color-primary-hover: #115e59;
-  --color-primary-soft: #ccfbf1;
-  --color-primary-soft-ink: #115e59;
+  /* Primary Brand Accent (Editorial Orange — WCAG AA >= 5.1:1 on buttons & links) */
+  --color-primary: #c2410c;
+  --color-primary-hover: #9a3412;
+  --color-primary-bright: #ff6719;
+  --color-primary-soft: #fff3eb;
+  --color-primary-soft-ink: #9a3412;
 
   --color-accent: #c2410c;
   --color-accent-hover: #9a3412;
-  --color-accent-soft: #ffedd5;
+  --color-accent-soft: #fff3eb;
   --color-accent-soft-ink: #9a3412;
 
+  --gradient-progress: linear-gradient(90deg, #ff6719, #c2410c);
+
+  /* Tinted Card Tokens: Learn (Light Indigo) */
+  --tint-learn-bg: #eef2ff;
+  --tint-learn-border: #c7d2fe;
+  --tint-learn-hover: #e4e9ff;
+  --tint-learn-title: #1e1b4b;
+  --tint-learn-body: #3730a3;
+  --tint-learn-chip-bg: #e0e7ff;
+  --tint-learn-chip-ink: #312e81;
+
+  /* Tinted Card Tokens: Project (Light Violet) */
+  --tint-project-bg: #f5f3ff;
+  --tint-project-border: #ddd6fe;
+  --tint-project-hover: #ede9fe;
+  --tint-project-title: #2e1065;
+  --tint-project-body: #5b21b6;
+  --tint-project-chip-bg: #ede9fe;
+  --tint-project-chip-ink: #4c1d95;
+
+  /* Tinted Card Tokens: Hackathon (Light Warm Amber) */
+  --tint-hack-bg: #fffbeb;
+  --tint-hack-border: #fde68a;
+  --tint-hack-hover: #fef7d6;
+  --tint-hack-pinned-bg: #fef3c7;
+  --tint-hack-pinned-border: #f59e0b;
+  --tint-hack-title: #451a03;
+  --tint-hack-body: #78350f;
+  --tint-hack-chip-bg: #fef3c7;
+  --tint-hack-chip-ink: #78350f;
+
+  /* Urgent Deadline Tint (<= 3 days) */
+  --tint-urgent-bg: #fee2e2;
+  --tint-urgent-border: #fca5a5;
+  --tint-urgent-ink: #991b1b;
+
   /* Semantic & Verification States */
+  --color-verified: #16a34a;
   --color-verified-bg: #dcfce7;
   --color-verified-border: #86efac;
   --color-verified-ink: #166534;
@@ -37,22 +76,23 @@
   --color-error-border: #fca5a5;
   --color-error-ink: #991b1b;
 
-  /* Plan Diff Tags (replanDiff) */
-  --color-diff-kept-bg: #f1f5f9;
-  --color-diff-kept-border: #cbd5e1;
-  --color-diff-kept-ink: #334155;
+  /* Plan Diff Tags */
+  --color-diff-kept-bg: #f4f4f5;
+  --color-diff-kept-border: #d4d4d8;
+  --color-diff-kept-ink: #3f3f46;
 
   --color-diff-scoped-bg: #fef3c7;
   --color-diff-scoped-border: #fcd34d;
   --color-diff-scoped-ink: #92400e;
 
-  --color-diff-swapped-bg: #e0f2fe;
-  --color-diff-swapped-border: #7dd3fc;
-  --color-diff-swapped-ink: #075985;
+  --color-diff-swapped-bg: #fff3eb;
+  --color-diff-swapped-border: #fdba74;
+  --color-diff-swapped-ink: #9a3412;
 
-  --color-diff-updated-bg: #ccfbf1;
-  --color-diff-updated-border: #5eead4;
-  --color-diff-updated-ink: #115e59;
+  --color-diff-updated-bg: #eef2ff;
+  --color-diff-updated-border: #c7d2fe;
+  --tint-diff-updated-ink: #3730a3;
+  --color-diff-updated-ink: #3730a3;
 
   --color-diff-added-bg: #dcfce7;
   --color-diff-added-border: #86efac;
@@ -62,39 +102,31 @@
   --color-diff-dropped-border: #fca5a5;
   --color-diff-dropped-ink: #991b1b;
 
-  /* Skill Readiness Radar */
-  --color-radar-base-stroke: #0f766e;
-  --color-radar-base-fill: rgba(15, 118, 110, 0.18);
-  --color-radar-delta-stroke: #c2410c;
-  --color-radar-delta-fill: rgba(194, 65, 12, 0.18);
-  --color-radar-grid: #cbd5e1;
+  /* Typography (sans-serif only, loaded via next/font/google) */
+  --font-display-stack: var(--font-display), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans-stack: var(--font-sans-google), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono-stack: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Typography */
-  --font-display-stack: var(--font-display), "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-sans-stack: var(--font-sans-google), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono-stack: var(--font-mono-google), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Fluid Type Scale (17px base, >= 14px floor) */
+  --text-h1: clamp(1.625rem, 2vw + 1rem, 2.125rem);
+  --text-h2: clamp(1.25rem, 1vw + 0.95rem, 1.5rem);
+  --text-body: 1.0625rem;
+  --text-sm: 0.875rem;
 
-  /* Spacing (4px base) */
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.25rem;
-  --space-6: 1.5rem;
-  --space-8: 2rem;
-  --space-12: 3rem;
-
-  /* Radii & Elevation */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  /* Radii */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-card: 18px;
+  --radius-lg: 18px;
   --radius-full: 9999px;
-  --shadow-overlay: 0 8px 24px -4px rgba(15, 23, 42, 0.12);
+  --shadow-overlay: 0 12px 32px -8px rgba(26, 26, 26, 0.16);
 
-  /* Motion */
-  --duration-fast: 150ms;
-  --duration-normal: 250ms;
-  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Motion System */
+  --duration-fast: 120ms;
+  --duration-base: 220ms;
+  --duration-slow: 320ms;
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 }
 
 @theme inline {
@@ -108,9 +140,11 @@
 
   --color-border: var(--color-border);
   --color-border-strong: var(--color-border-strong);
+  --color-backdrop: var(--color-backdrop);
 
   --color-primary: var(--color-primary);
   --color-primary-hover: var(--color-primary-hover);
+  --color-primary-bright: var(--color-primary-bright);
   --color-primary-soft: var(--color-primary-soft);
   --color-primary-soft-ink: var(--color-primary-soft-ink);
 
@@ -167,6 +201,7 @@
 @layer base {
   html {
     font-family: var(--font-sans-stack);
+    font-size: 17px;
     background-color: var(--color-bg-canvas);
     color: var(--color-text-primary);
     -webkit-font-smoothing: antialiased;
@@ -178,6 +213,8 @@
     background-color: var(--color-bg-canvas);
     color: var(--color-text-primary);
     font-family: var(--font-sans-stack);
+    font-size: var(--text-body);
+    line-height: 1.55;
   }
 
   h1,
@@ -191,15 +228,23 @@
   a[href] {
     cursor: pointer;
     transition:
-      background-color var(--duration-fast) var(--ease-standard),
-      border-color var(--duration-fast) var(--ease-standard),
-      color var(--duration-fast) var(--ease-standard),
-      opacity var(--duration-fast) var(--ease-standard);
+      transform var(--duration-fast) var(--ease-enter),
+      background-color var(--duration-fast) var(--ease-enter),
+      border-color var(--duration-fast) var(--ease-enter),
+      color var(--duration-fast) var(--ease-enter),
+      opacity var(--duration-fast) var(--ease-enter);
+  }
+
+  button:active:not(:disabled),
+  [role="button"]:active:not([aria-disabled="true"]),
+  a[href]:active {
+    transform: scale(0.97);
   }
 
   :focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
+    transition: outline-offset var(--duration-fast) var(--ease-enter);
   }
 
   ::selection {
@@ -219,11 +264,25 @@
   }
 }
 
+@media (hover: hover) {
+  .btn-primary-hover:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+  .btn-primary-hover:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-@keyframes landingEnter {
+.bg-gradient-progress {
+  background-image: var(--gradient-progress);
+}
+
+/* Entrances & Staggers (transform + opacity only, <= 320ms) */
+@keyframes fadeSlideIn {
   from {
     opacity: 0;
     transform: translateY(8px);
@@ -234,17 +293,135 @@
   }
 }
 
-.landing-enter {
-  animation: landingEnter var(--duration-normal) var(--ease-standard) both;
+@keyframes modalEnter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes detailPanelEnter {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes checkDraw {
+  from {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.landing-enter,
+.step-enter,
+.tab-enter {
+  animation: fadeSlideIn var(--duration-base) var(--ease-enter) both;
+}
+
+.verify-pop,
+.modal-enter {
+  animation: modalEnter var(--duration-base) var(--ease-enter) both;
+}
+
+.detail-panel-enter {
+  animation: detailPanelEnter var(--duration-base) var(--ease-enter) both;
+}
+
+.diff-stagger-item {
+  animation: fadeSlideIn var(--duration-base) var(--ease-enter) both;
+  animation-delay: var(--stagger-delay, 0ms);
+}
+
+.check-pop {
+  animation: checkDraw var(--duration-fast) var(--ease-enter) both;
+}
+
+/* Interruptible CSS Grid Accordion (closing slightly faster than opening) */
+.accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 180ms var(--ease-exit);
+}
+
+.accordion-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 240ms var(--ease-enter);
+}
+
+.accordion-inner {
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-exit) 0ms;
+}
+
+.accordion-panel[data-open="true"] .accordion-inner {
+  opacity: 1;
+  transition: opacity 180ms var(--ease-enter) 60ms;
+}
+
+.spinner-fast {
+  animation: spin 650ms linear infinite;
+}
+
+.nav-pill-track {
+  transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  button:active:not(:disabled),
+  [role="button"]:active:not([aria-disabled="true"]),
+  a[href]:active,
+  .btn-primary-hover:hover:not(:disabled),
+  .btn-primary-hover:active:not(:disabled) {
+    transform: none;
+  }
+
+  .landing-enter,
+  .step-enter,
+  .tab-enter,
+  .verify-pop,
+  .modal-enter,
+  .detail-panel-enter,
+  .diff-stagger-item,
+  .check-pop {
+    animation: fadeOnly var(--duration-fast) linear both;
+  }
+
+  .accordion-panel,
+  .accordion-panel[data-open="true"],
+  .nav-pill-track {
+    transition: none;
+  }
+
+  .accordion-inner,
+  .accordion-panel[data-open="true"] .accordion-inner {
+    transition: opacity var(--duration-fast) linear 0ms;
+  }
+
+  .spinner-fast {
+    animation: spin 1.4s linear infinite;
+  }
+}
+
+@keyframes fadeOnly {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }

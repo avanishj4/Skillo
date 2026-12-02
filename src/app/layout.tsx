@@ -1,10 +1,25 @@
 import type { Metadata } from "next";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-sans-google",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "Skillo — Weekly AI Career Companion",
+  title: "Skillo — Your weekly career mission, proven by what you ship.",
   description:
-    "Stateful weekly AI career companion for first-year CSE/AI students: reality diagnostic, adaptive sprint re-planning, and GitHub proof verification.",
+    "Your weekly career mission, proven by what you ship. Built for first-year CSE & AI students.",
 };
 
 export default function RootLayout({
@@ -13,19 +28,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
-        />
-      </head>
+    <html lang="en" className={`${plusJakarta.variable} ${inter.variable}`}>
       <body className="antialiased min-h-screen">{children}</body>
     </html>
   );

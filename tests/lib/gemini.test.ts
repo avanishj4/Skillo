@@ -21,9 +21,18 @@ function makeValidDiagnoseJson() {
     focusTheme: "Master NumPy shapes and ship a clean CLI analyzer",
     skillTask: {
       title: "NumPy Vectorization & Broadcasting",
-      why: "Closes your broadcasting gap from the diagnostic probe.",
+      why: "Closes your broadcasting gap from the skill check.",
       resourceUrl: "https://numpy.org/doc/stable/user/absolute_beginners.html",
       estHours: 3,
+      objectives: ["Understand array shapes", "Avoid data leakage"],
+      checklist: [
+        { id: "c1", text: "Read NumPy quickstart.", estMinutes: 20 },
+        { id: "c2", text: "Try 2 reshape exercises.", estMinutes: 20 },
+      ],
+      resources: [
+        { label: "NumPy Guide", url: "https://numpy.org/doc/stable/user/absolute_beginners.html" },
+      ],
+      doneWhen: "You can explain broadcasting in 2 sentences.",
     },
     projectMilestone: {
       title: "Lecture Notes Keyword & Grade Analyzer",
@@ -34,10 +43,24 @@ function makeValidDiagnoseJson() {
         "Add unit test and sample run",
       ],
       estHours: 4,
+      checklist: [
+        { id: "p1", text: "Create public repo with README.", estMinutes: 15 },
+        { id: "p2", text: "Build CSV parser and push.", estMinutes: 45 },
+      ],
+      acceptanceCriteria: ["Public repo with README", "Working parser script"],
+      stretchGoal: "Add a CLI search flag.",
+      doneWhen: "Repo is pushed with sample run.",
     },
     matchedOpportunityId: "unstop-ai-campus-sprint",
     matchedFitReason: "Matches your Python focus and 8 hr/wk budget.",
     matchedReadinessPct: 79,
+    matchedWhoFor: "First-year beginners",
+    matchedWhatToPrepare: "A 1-paragraph idea and public repo.",
+    matchedChecklist: [
+      { id: "h1", text: "Read hackathon rules." },
+      { id: "h2", text: "Pick a 1-feature idea." },
+      { id: "h3", text: "Find 1 teammate." },
+    ],
   });
 }
 
