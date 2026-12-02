@@ -1,0 +1,217 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
+@import "tailwindcss";
+
+:root {
+  /* Surfaces & Ink */
+  --color-bg-canvas: #f6f8f8;
+  --color-bg-surface: #ffffff;
+  --color-bg-subtle: #eef3f3;
+
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #334155;
+  --color-text-muted: #52606d;
+
+  --color-border: #d5e0df;
+  --color-border-strong: #94a3b8;
+
+  /* Brand & Action */
+  --color-primary: #0f766e;
+  --color-primary-hover: #115e59;
+  --color-primary-soft: #ccfbf1;
+  --color-primary-soft-ink: #115e59;
+
+  --color-accent: #c2410c;
+  --color-accent-hover: #9a3412;
+  --color-accent-soft: #ffedd5;
+  --color-accent-soft-ink: #9a3412;
+
+  /* Semantic & Verification States */
+  --color-verified-bg: #dcfce7;
+  --color-verified-border: #86efac;
+  --color-verified-ink: #166534;
+
+  --color-warning-bg: #fef3c7;
+  --color-warning-border: #fcd34d;
+  --color-warning-ink: #92400e;
+
+  --color-error-bg: #fee2e2;
+  --color-error-border: #fca5a5;
+  --color-error-ink: #991b1b;
+
+  /* Plan Diff Tags (replanDiff) */
+  --color-diff-kept-bg: #f1f5f9;
+  --color-diff-kept-border: #cbd5e1;
+  --color-diff-kept-ink: #334155;
+
+  --color-diff-scoped-bg: #fef3c7;
+  --color-diff-scoped-border: #fcd34d;
+  --color-diff-scoped-ink: #92400e;
+
+  --color-diff-swapped-bg: #e0f2fe;
+  --color-diff-swapped-border: #7dd3fc;
+  --color-diff-swapped-ink: #075985;
+
+  --color-diff-updated-bg: #ccfbf1;
+  --color-diff-updated-border: #5eead4;
+  --color-diff-updated-ink: #115e59;
+
+  --color-diff-added-bg: #dcfce7;
+  --color-diff-added-border: #86efac;
+  --color-diff-added-ink: #166534;
+
+  --color-diff-dropped-bg: #fee2e2;
+  --color-diff-dropped-border: #fca5a5;
+  --color-diff-dropped-ink: #991b1b;
+
+  /* Skill Readiness Radar */
+  --color-radar-base-stroke: #0f766e;
+  --color-radar-base-fill: rgba(15, 118, 110, 0.18);
+  --color-radar-delta-stroke: #c2410c;
+  --color-radar-delta-fill: rgba(194, 65, 12, 0.18);
+  --color-radar-grid: #cbd5e1;
+
+  /* Typography */
+  --font-sans-stack: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono-stack: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Spacing (4px base) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+
+  /* Radii & Elevation */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+  --shadow-overlay: 0 8px 24px -4px rgba(15, 23, 42, 0.12);
+
+  /* Motion */
+  --duration-fast: 150ms;
+  --duration-normal: 250ms;
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@theme inline {
+  --color-bg-canvas: var(--color-bg-canvas);
+  --color-bg-surface: var(--color-bg-surface);
+  --color-bg-subtle: var(--color-bg-subtle);
+
+  --color-text-primary: var(--color-text-primary);
+  --color-text-secondary: var(--color-text-secondary);
+  --color-text-muted: var(--color-text-muted);
+
+  --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
+
+  --color-primary: var(--color-primary);
+  --color-primary-hover: var(--color-primary-hover);
+  --color-primary-soft: var(--color-primary-soft);
+  --color-primary-soft-ink: var(--color-primary-soft-ink);
+
+  --color-accent: var(--color-accent);
+  --color-accent-hover: var(--color-accent-hover);
+  --color-accent-soft: var(--color-accent-soft);
+  --color-accent-soft-ink: var(--color-accent-soft-ink);
+
+  --color-verified-bg: var(--color-verified-bg);
+  --color-verified-border: var(--color-verified-border);
+  --color-verified-ink: var(--color-verified-ink);
+
+  --color-warning-bg: var(--color-warning-bg);
+  --color-warning-border: var(--color-warning-border);
+  --color-warning-ink: var(--color-warning-ink);
+
+  --color-error-bg: var(--color-error-bg);
+  --color-error-border: var(--color-error-border);
+  --color-error-ink: var(--color-error-ink);
+
+  --color-diff-kept-bg: var(--color-diff-kept-bg);
+  --color-diff-kept-border: var(--color-diff-kept-border);
+  --color-diff-kept-ink: var(--color-diff-kept-ink);
+
+  --color-diff-scoped-bg: var(--color-diff-scoped-bg);
+  --color-diff-scoped-border: var(--color-diff-scoped-border);
+  --color-diff-scoped-ink: var(--color-diff-scoped-ink);
+
+  --color-diff-swapped-bg: var(--color-diff-swapped-bg);
+  --color-diff-swapped-border: var(--color-diff-swapped-border);
+  --color-diff-swapped-ink: var(--color-diff-swapped-ink);
+
+  --color-diff-updated-bg: var(--color-diff-updated-bg);
+  --color-diff-updated-border: var(--color-diff-updated-border);
+  --color-diff-updated-ink: var(--color-diff-updated-ink);
+
+  --color-diff-added-bg: var(--color-diff-added-bg);
+  --color-diff-added-border: var(--color-diff-added-border);
+  --color-diff-added-ink: var(--color-diff-added-ink);
+
+  --color-diff-dropped-bg: var(--color-diff-dropped-bg);
+  --color-diff-dropped-border: var(--color-diff-dropped-border);
+  --color-diff-dropped-ink: var(--color-diff-dropped-ink);
+
+  --font-sans: var(--font-sans-stack);
+  --font-mono: var(--font-mono-stack);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans-stack);
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text-primary);
+  }
+
+  button,
+  [role="button"],
+  a[href] {
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard),
+      opacity var(--duration-fast) var(--ease-standard);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
