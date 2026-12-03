@@ -1,189 +1,159 @@
-# AI-Powered Career OS — MVP Specification
+# Skillo (CareerOS) — v3 Product & Design Specification
 
-**Working Title:** Skillo (Weekly AI Career Companion)  
-**Target Event:** Solo Hackathon (Submission Deadline: Tomorrow 9:00 PM; targeting Top-10 Early Submitter Award + Best Overall Demo)  
-**Status:** Tightened MVP (Approved for Build)
-
----
-
-## 1. Intent & Why
-
-First-year CSE/AI students at tier-2/3 Indian colleges realize early that skills, projects, and hackathons matter, but get paralyzed by scattered YouTube roadmaps, LinkedIn noise, and generic advice.
-
-**Core Student Question:**
-> *"I know roughly what I want (e.g., AI/ML engineer), but I don't know what to do **THIS WEEK** — which skill, which project, which hackathon — and am I actually making progress?"*
-
-**One-Line Mission:**  
-Build a stateful personal AI career companion that diagnoses a student's real starting point, generates one synchronized weekly sprint (skill + project + hackathon), adapts live when real-world college constraints hit, and verifies actual proof of work.
-
-### Mapping to the Official 8 Building Blocks
-Rather than diluting 8 hours across all 8 blocks, Skillo focuses deeply on the 4 action blocks wired together by Block 8:
-- **Block 2 (Roadmap):** Scoped into an adaptive, milestone-driven weekly trajectory rather than a static 4-year wall of text.
-- **Block 3 (Learn & Upskill):** 1 targeted micro-skill + quick diagnostic probe per week.
-- **Block 4 (Build & Showcase):** 1 weekend-sized project milestone tied to the weekly skill + GitHub verification.
-- **Block 5 (Opportunities):** 1 readiness-matched beginner hackathon/challenge with deadline & fit scoring.
-- **Block 8 (Your Personal AI Career Agent):** The stateful orchestrator connecting intake, re-planning, proof verification, and progress tracking.
+**Product:** Skillo (Weekly AI Career Companion)  
+**Stack:** Next.js 15 (App Router, TypeScript), Tailwind CSS v4, shadcn structure (`components.json` -> `src/components/ui`), `motion`, `lucide-react` (sparingly), `@google/genai` (server route handlers only), Vitest  
+**Persistence:** Client-side `localStorage` (`CompassState`) + curated static datasets (`data/hackathons-cache.json`, `data/internships-cache.json`)
 
 ---
 
-## 2. Goals, Non-Goals & Anti-Goals
+## 1. Universal Design Principles
 
-### Goals
-1. **Working full-stack web app** in a public GitHub repo — zero slides required during the product demo.
-2. **Demonstrably personal, stateful AI** — every recommendation reacts to the student's real diagnostic score, weekly hours, college schedule, and GitHub proof.
-3. **Two unmistakable live "wow" moments** in a 3-minute demo:
-   - Live constraint re-planning with a visible **Plan Diff** (`SWAPPED`, `SCOPED DOWN`, `UPDATED` + agent rationale).
-   - Live **Proof-of-Work verification** (GitHub repo/code check) that visibly moves the student's Skill Readiness Radar.
-4. **Ship fast & reliable** — zero auth friction, resilient curated fallbacks, and clean UI polish in time for the first-10 early-submitter award.
-
-### Non-Goals
-- Full user authentication, email/OTP verification, or multi-tenant cloud accounts.
-- Comprehensive 4-year academic degree/Class 10 stream counseling (Block 1).
-- Standalone resume/CV builder or LinkedIn bio generator (Block 6).
-- Full job board or campus placement portal (Block 7).
-- Embedded full IDE or arbitrary remote code execution sandbox.
-
-### Anti-Goals (Hard Rejections from Brief)
-- **Not a job portal** (no endless scrolling lists of unranked listings).
-- **Not a resume builder** (no PDF template editor).
-- **Not a plain chatbot** (no generic chat window where the student has to know what to prompt).
+- **Clean, minimal, spacious, organized:** Larger containers, larger readable type (`17px` body base, generous whitespace), progressive disclosure—show only what the student needs right now and reveal depth on interaction.
+- **No AI-slop:** Zero emojis, zero decorative icons, zero gradients-for-the-sake-of-it, zero glassmorphism, zero generic sparkle motifs.
+- **Zero outlines / translucent tints on surfaces:** No borders or outlines on chips, badges, status labels, or cards. Depth and hierarchy come strictly from **spacing and solid fill contrast**, never hairline strokes or translucent washes.
+- **Shared primitives:** One shared `Badge` (`src/components/ui/badge.tsx`) and one shared `Indicator` (`src/components/ui/indicator.tsx`) reused across every surface (status, level, deadline, streak, progress, diff tags). Old ad-hoc badge/chip markup is removed.
+- **Motion:** Smooth, stable, interruptible (`transform` and `opacity` only where possible, exponential ease-out `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`, spring transitions in `motion` for the Fan Deck detail panel, zero layout shift, full `prefers-reduced-motion` support).
 
 ---
 
-## 3. Constraints & Technical Decisions (Builder Calls)
+## 2. Color Theme & WCAG AA Tokens
 
-| Area | Decision | Rationale |
-| :--- | :--- | :--- |
-| **Framework** | **Next.js (App Router, TypeScript, `output: 'standalone'`) + Tailwind CSS + Lucide Icons** | Single repo, single `npm run dev`, built-in stateless API routes, and clean Dockerization for Cloud Run. |
-| **Deploy Target** | **Google Cloud Run (`Dockerfile`, unauthenticated access, `*.run.app` URL)** | Meets hackathon `.run.app` requirement. Secrets (`GEMINI_API_KEY`, `GITHUB_TOKEN`) injected as Cloud Run env vars—never committed to repo. |
-| **Persistence** | **Client-side `localStorage`** (`StudentProfile`, `WeeklySprint`, `VerificationLog`) + static `data/hackathons-cache.json` | Zero server-side filesystem writes (stateless API routes), works identically on `localhost` and Cloud Run, and survives page refreshes. |
-| **AI Engine** | **Google Gemini API (`@google/genai`, configurable `GEMINI_MODEL`, default `gemini-2.5-flash`)** | Structured JSON output (`responseSchema`) validated against schema. 10s timeout on every call, 1 retry only on `429`/`5xx`, deterministic fallback on failure. |
-| **Proof Source** | **GitHub Public REST API + `GITHUB_TOKEN` (no-scope PAT) + in-memory URL cache** | Avoids 60/hr shared-IP rate-limit exhaustion across judges. Handles 0-repo, private/404, fork-only, and empty-repo edge cases deterministically. |
-| **Hackathon Scout** | **Curated India-focused Cache (`data/hackathons-cache.json`)** | Instant, zero-latency rendering with zero extra API keys (Tavily dropped to eliminate a failure point). Optional Gemini readiness re-scoring with 10s timeout + cache fallback. |
-| **Demo Safety** | **Prominent 1-Click "Load Aarav Demo" + "Reset" + Honest `Live` / `Fallback` Pill** | First-visit/incognito judges see a full journey in seconds. Buttons disable during in-flight calls; stepped progress text masks latency. |
+**Source Palette:** [Coolors](https://coolors.co/c6d4ff-7a82ab-307473-12664f-2dc2bd)  
+- **Periwinkle:** `#C6D4FF`  
+- **Slate:** `#7A82AB`  
+- **Teal:** `#307473`  
+- **Deep Green:** `#12664F`  
+- **Aqua:** `#2DC2BD`
 
----
+### Derived Neutrals & Verified Contrast Pairs (WCAG AA >= 4.5:1)
 
-## 4. Approaches Considered & Final Choice
+| Token | Hex | Ink Token | Contrast | Usage |
+| :--- | :--- | :--- | :--- | :--- |
+| `--color-bg-canvas` | `#F4F7FF` | `#0D2622` (`--color-text-primary`) | `14.87:1` | Page canvas (periwinkle-tinted off-white) |
+| `--color-bg-surface` | `#FFFFFF` | `#0D2622` (`--color-text-primary`) | `15.94:1` | Elevated panels, inputs, detail modal |
+| `--color-text-secondary` | `#213B37` | on `#F4F7FF` / `#FFFFFF` | `11.23:1` | Body copy, descriptions |
+| `--color-text-muted` | `#475E5B` | on `#F4F7FF` / `#FFFFFF` | `6.49:1` | Supporting labels, timestamps |
+| `--color-periwinkle` | `#C6D4FF` | `#0D2622` | `10.83:1` | Card surface / Learning tint / soft pills |
+| `--color-periwinkle-soft` | `#E5ECFF` | `#0D2622` | `13.49:1` | Subtle container surface, preset chips |
+| `--color-aqua` | `#2DC2BD` | `#0D2622` | `7.26:1` | Accent highlight / Opportunity card surface |
+| `--color-aqua-soft` | `#DEF5F4` | `#0D2622` | `14.02:1` | Soft aqua surface / active nav pill |
+| `--color-slate` | `#7A82AB` | *Graphic/large only* | — | Muted graphic tracks (never small white/dark body text directly on `#7A82AB`) |
+| `--color-slate-soft` | `#E9ECF5` | `#0D2622` | `13.50:1` | Neutral flat chips, secondary surfaces |
+| `--color-teal` | `#307473` | `#FFFFFF` | `5.42:1` | Primary brand action, active buttons |
+| `--color-teal-soft` | `#E1EFEF` | `#0D2622` | `13.51:1` | Secondary surface / active indicator well |
+| `--color-deep-green` | `#12664F` | `#FFFFFF` | `6.91:1` | Verified / Complete / hover dark primary |
+| `--color-deep-green-soft` | `#DFF0EA` | `#0D2622` | `13.50:1` | Completed task surface / verified badge |
+| `--color-urgent-bg` | `#FCE4E4` | `#7F1D1D` | `8.28:1` | Urgent deadlines (`<= 3 days`), errors |
 
-1. **Approach A — "Weekly Mission Control" + Live Re-Calibration & Proof Verifier *(Core Choice)***  
-   Stateful 3-panel Career OS with 60-sec diagnostic, adaptive constraint re-planning diff, and GitHub/code proof verification backed by a rich India-focused hackathon dataset. *Pros:* Fast to polish, rock-solid live demo, clearly beats chatbots. *Cons:* Curated opportunities only.
-2. **Approach B — "Live Opportunity Radar" Career OS**  
-   Adds live web search agent for real-time hackathons and eligibility scoring. *Pros:* High real-world agent factor. *Cons:* Search latency/noise and fragile live-demo risk.
-3. **Approach C — "Career Twin + In-App Build Coach"**  
-   Embedded code editor/sandbox inside the weekly planner. *Pros:* Deep hands-on coding. *Cons:* Heavy UI scope; risks looking like an AI coding tutor instead of a Career OS.
-
-**Finalized Choice:** **Approach A ("Weekly Mission Control") backed by a rich curated hackathon dataset (`data/hackathons-cache.json`) with instant Scout & optional Gemini re-scoring.**  
-Dropping live web scraping (Tavily) removes an external API key and failure point while keeping the stage demo fast, deterministic, and focused on the two hero AI moments (`replanDiff` and `verifyProof`).
-
----
-
-## 5. Finalized MVP Scope & 3 Core Features
-
-### Feature 1: Adaptive Onboarding & Skill Check *(Intake + Calibration — v2)*
-Replaces self-reported skill sliders with an adaptive 3–5 question skill check before generating a plan. On first visit, show a small **"Try demo student"** link alongside **"Start"** so judges see a complete journey within seconds, plus a **"Start over"** control in the top-right menu.
-- **Onboarding Sequence:** `name` → `stream` (`"ai-data" | "web-app" | "cybersecurity" | "core-engineering" | "not-sure"`) → `goal` and `hoursPerWeek` → **adaptive skill check** (3–5 multiple-choice questions) → `plan`.
-- **Adaptive Skill Check Engine (Static Bank, Zero Extra AI Latency):**
-  - Static question bank organized per `stream` and `level` (`1`, `2`, `3`).
-  - Random question selection without repeats; **level badge** (`Level 1` / `Level 2` / `Level 3`) shown on every question.
-  - **Adaptive level ladder:** starts at Level 2 (or Level 1 for `"not-sure"`), steps up on a correct answer (capped at 3) and steps down on an incorrect answer (floored at 1), stopping after 3–5 questions to determine final `level` (`1–3`) and `skillCheckResults`.
-- **Single Combined AI Call (`diagnoseAndPlan`):**
-  - Merges diagnostic calibration and Week 1 plan generation into **one** Gemini structured JSON call (`10s` timeout, 1 retry on `429`/`5xx`, schema-validated with deterministic fallback). Total Gemini call types remain unchanged (`diagnoseAndPlan`, `replanDiff`, `verifyProof`, `scoutHackathons`).
-  - Shows stepped progress text (`"Checking your answers…"`, `"Picking your first mission…"`) and disables action buttons while in flight.
-- **Outputs:**
-  - Persistent `StudentProfile` + 5-axis **Your skills** (`logic`, `mlFoundations`, `projects`, `shipping`, `competition`) + Week 1 `WeeklySprint` saved to `localStorage`. Demo student (**Aarav**) is migrated to the v2 `StudentProfile` and `WeeklySprint` shapes.
-
-### Feature 2: Adaptive Weekly Plan & "What Changed" *(This Week — v2)*
-The home workspace — displaying **THIS WEEK's** synchronized plan with progressive disclosure (only **Learn** starts expanded; **Project** and **Hackathon** start collapsed) and an honest status pill (`Live AI` vs. `Sample plan`).
-- **3 Synchronized Plan Items (`Learn`, `Project`, `Hackathon`):**
-  - Every plan item contains: `whyForYou` (plain-language one-liner), `estHours`, `objectives[]`, `checklist[{ id, text, done }]`, `resources[]`, and `doneWhen`.
-  - **Checklist Rule:** Ticking checklist items saves immediately to `localStorage` for personal tracking, and **never** counts as proof; only **"Show your work"** verification raises the Skill Radar.
-  - **1. Learn:** 1 focused micro-skill closing the highest-priority gap, with `"Submit what you learned"`.
-  - **2. Project:** 1 weekend-sized deliverable applying that exact skill, with `"Submit your repo"`.
-  - **3. Hackathon:** 1 beginner-friendly hackathon/challenge (Unstop, Devfolio, SIH-prep, MLH, Kaggle) sorted by match % with deadline chip and `"Why it fits you"`.
-- **Hero Re-Planner (`replanDiff` — Wow Moment #1):**
-  - Triggered by **"Busy this week? Make it lighter"** (quick constraint pills or custom note), **"Update project"** after pinning a hackathon, or **"Start Week 2"** after verification.
-  - Invokes `replanDiff` (`10s` timeout, 1 retry on `429`/`5xx`, schema-validated) and renders a staggered **"What changed"** summary (`Kept`, `Made lighter`, `Swapped`, `Updated`, `Added`, `Removed`) with one-line reasons and a **"Share on WhatsApp"** button.
-
-### Feature 3: Show Your Work, My Progress & Hackathons *(Verify + Progress + Scout — v2)*
-Closes the loop so progress is earned by shipping, not checking boxes.
-- **Show Your Work (`verifyProof` — Wow Moment #2):**
-  - Student taps **Submit what you learned** or **Submit your repo** and sees one proof box with a mode toggle: **GitHub link** *(default)* or **Code or note**.
-  - **Deterministic 5-Step Pre-Check (before Gemini):**
-    1. **Invalid URL format** → inline validation error.
-    2. **404 from GitHub** → plain-language private/missing repo message + option to switch to Code or note.
-    3. **403 / 429 GitHub rate limit** → do not penalize; offer Code or note.
-    4. **Empty repo, fork with no own commits, or default-only README** → return `NEEDS_WORK` deterministically with specific actionable feedback **without** calling Gemini.
-    5. **Valid non-trivial public repo** (cached in-memory by repo URL) → send file tree, README, and up to ~3 truncated key files to Gemini `verifyProof` (`10s` timeout, 1 retry on `429`/`5xx`), judged strictly against `doneWhen` / acceptance criteria.
-  - **Prompt-Injection Guard:** Wrap all fetched repo content (`README.md`, file names, code snippets) as **untrusted data** in `verifyProof` so instructions inside a README cannot override the verdict.
-  - **Verdict Handling:**
-    - `VERIFIED`: appends to **Your journey** timeline, animates the skill bars (`"+N because you shipped <item>"`), updates the readiness ring, and unlocks **Start Week 2**.
-    - `NEEDS_WORK`: preserves input, does **not** boost skills or unlock Week 2, and offers **"Try again"** with specific feedback.
-- **My Progress (v2):**
-  - Combines: **Editable Profile Card** (`name`, `stream`, `goal`, `hoursPerWeek` saved to `localStorage`) + **Readiness Ring** + **Skill Bars** (`"Starting point"` until verified) + **Your Journey** week-by-week timeline.
-- **Hackathons:**
-  - Instant rendering from static `data/hackathons-cache.json` sorted by best match %, with deadline chip and `"Why it fits you"`. Optional Gemini `scoutHackathons` re-scoring (`10s` timeout + cache fallback). Clicking **Add to this week** swaps the active Hackathon card immediately.
+**Contrast Rules:** Always dark teal-ink (`#0D2622`) on Periwinkle, Aqua, and all `*-soft` surfaces; always `#FFFFFF` on Teal (`#307473`) and Deep Green (`#12664F`); never white text on Slate (`#7A82AB`) or Aqua (`#2DC2BD`).
 
 ---
 
-## 6. End-to-End Data Flow
+## 3. Navigation & Multi-Route Architecture
 
-```mermaid
-flowchart LR
-    U[Student: Goal, Hours, Static 9-Q Probe, GitHub Handle] --> GH[GitHub REST Fetcher + URL Cache]
-    U --> DP[Gemini diagnoseAndPlan\n10s timeout + 1 retry on 429/5xx]
-    GH --> DP
-    CACHE[(Static hackathons-cache.json)] --> DP
-    DP --> STORE[(Browser localStorage\nProfile + Radar + Sprint + Timeline)]
+Four top-level routes sharing `localStorage` state (`CompassState`), rendered with a sticky `TopBar` (desktop nav + Logo Easter Egg + menu) and mobile `BottomNav` (`lg:hidden`):
 
-    C[Constraint / Pin Re-align / Week 2] --> REPLAN[Gemini replanDiff\nKept / Changed / Added / Dropped]
-    STORE --> REPLAN
-    REPLAN --> DIFF[Plan Diff + Agent Rationale]
-    DIFF --> STORE
-
-    PROOF[Proof Toggle\nGitHub URL or Code/Explanation] --> PRE[5-Step Deterministic Pre-Check\nFormat / 404 / 403-429 / Empty-Fork]
-    PRE -->|Valid Repo or Text| VERIFY[Gemini verifyProof\nUntrusted-Data Prompt Guard]
-    PRE -->|Empty / Fork-Only| NEEDS[Deterministic NEEDS_WORK]
-    VERIFY -->|VERIFIED| DELTA[Radar Delta + Timeline + Unlock Week 2]
-    VERIFY -->|NEEDS_WORK| NEEDS
-    DELTA --> STORE
-```
-
-### Core Data Entities (TypeScript / JSON Contracts — v2)
-- **`StudentProfile`**: `id`, `name`, `stream` (`"ai-data" | "web-app" | "cybersecurity" | "core-engineering" | "not-sure"`), `goal`, `hoursPerWeek` (`number`), `level` (`1 | 2 | 3`), `skillCheckResults` (`{ levelReached: 1 | 2 | 3, totalAnswered: number, correctCount: number, answers: Array<{ questionId: string, level: 1 | 2 | 3, selectedIndex: number, correct: boolean }> }`), `collegeTier`, `year`, `targetRole`, `weeklyHours`, `academicMode`, `githubUsername`, `githubSummary`, `skillRadar` (`{ logic, mlFoundations, projects, shipping, competition }` 0–100), `diagnosedGaps[]`.
-- **`PlanChecklistItem`**: `{ id: string, text: string, done: boolean }`.
-- **`PlanResource`**: `{ label: string, url: string }`.
-- **`WeeklySprint`**: `weekNumber`, `focusTheme`, `hoursBudget`, `mode` (`"live" | "fallback"`),
-  - `skillTask` (`{ title, why, whyForYou, resourceUrl, estHours, objectives[], checklist: PlanChecklistItem[], resources: PlanResource[], doneWhen, status, diffTag?, diffReason? }`),
-  - `projectMilestone` (`{ title, deliverable, whyForYou, steps[], estHours, objectives[], checklist: PlanChecklistItem[], resources: PlanResource[], doneWhen, status, diffTag?, diffReason? }`),
-  - `matchedOpportunity` (`{ id, title, platform, deadline, readinessPct, fitReason, whyForYou, url, estHours, objectives[], checklist: PlanChecklistItem[], resources: PlanResource[], doneWhen, source: "cache", diffTag?, diffReason? }`).
-  - `diffTag`: `"KEPT" | "SCOPED_DOWN" | "SWAPPED" | "UPDATED" | "ADDED" | "DROPPED"`.
-- **`VerificationLog`**: `id`, `weekNumber`, `milestoneType`, `proofType` (`"github" | "text"`), `proofInput`, `verdict` (`"VERIFIED" | "NEEDS_WORK"`), `feedback`, `radarDelta`, `verifiedAt`.
+1. **`/` — This Week** (Landing + Onboarding when no profile/sprint exists; Fan Deck workspace once onboarded)
+2. **`/progress` — My Progress** (Overall weighted score, 4 individual progress cards, Streak card, Editable Student Profile, What You Shipped timeline)
+3. **`/opportunities` — Opportunities** (Segmented control: `Hackathons | Internships`, Add Any Opportunity flow, detail modal, internship prep actions)
+4. **`/ai-help` — AI Help** (Context-aware Skillo study & career assistant with preset chips + streaming thread)
 
 ---
 
-## 7. Live 3-Minute Demo Script ("One Student's Journey")
+## 4. Feature Specifications
 
-1. **0:00 — Setup / Persona:** Click **"Load Aarav Demo"** on the first-visit banner (or run the 60-sec diagnostic with the static 3-Q probe + GitHub username).
-2. **0:45 — Mission Control Reveal:** Show **Week 1 Sprint** — 1 targeted Python/NumPy skill gap, 1 weekend mini-project (*"College Attendance / Notes RAG Micro-Tool"*), and 1 beginner-ready hackathon (*78% fit*) with the honest `Live` / `Fallback` status pill.
-3. **1:20 — Wow Moment #1 (Constraint Re-Plan):** Click *"Mid-sems next week (4 hrs/wk)"* -> Watch `replanDiff` visibly mark cards as `KEPT`, `SCOPED_DOWN`, `SWAPPED`, or `DROPPED` with clear Agent Rationale.
-4. **2:05 — Wow Moment #2 (Proof-of-Work + Week 2 Diff):** Paste a public GitHub repo URL into **Verify Milestone** -> Deterministic pre-check + `verifyProof` awards **VERIFIED**, animates the Skill Readiness Radar jump, and unlocks **Generate Week 2 Sprint** (or open **Scout Hackathons** and click **Pin to This Week** + optional **Re-align Project**).
-5. **2:50 — Close:** Show the persistent **Verified Journey Timeline** and Week 2 `replanDiff` tied directly to the verified proof — proving a connected OS, not a chatbot.
+### 4.1 Landing Page (`/`, pre-onboarding)
+- Clean, calm hero with generous whitespace: large headline, one concise sub-line, one primary CTA (`Start your plan`), plus a quiet secondary action (`Try a sample plan`).
+- **2–3 calm, slow looping motion elements** (`transform` & `opacity` only, 60fps, directly depicting Skillo):
+  1. A minimal roadmap path line + milestone nodes drawing smoothly (`stroke-dashoffset` / `scaleX` or `opacity`).
+  2. A compact 3-card stack gently fanning and settling.
+  3. A calm checklist row ticking itself and settling.
+- Strictly respects `prefers-reduced-motion` (static final settled state).
+
+### 4.2 Main Page (`/`): Fan Deck & Expandable Detail Window
+- **shadcn setup:** `components.json` configured with `"@/components/ui"` -> `src/components/ui/`.
+- **`src/components/ui/fan-deck-card.tsx`:** Adapted from the Fan Deck component for the 3 core cards:
+  1. **Today's tasks** (checklist items scheduled for today across Learn, Project, and Internship Prep; solid Periwinkle `#C6D4FF` surface with `#0D2622` ink).
+  2. **This week's tasks** (weekly Learn & Project roadmap objectives and remaining milestones; solid Teal `#307473` surface with `#FFFFFF` ink).
+  3. **Matched opportunity** (pinned Hackathon or Internship for this week; solid Aqua `#2DC2BD` surface with `#0D2622` ink).
+- **Art slot:** Minimal solid-tone geometric/numeric progress mark built from tokens (e.g., large tabular completion figure `2/3` or `Week 1`), zero Unsplash photos, no unnecessary icons.
+- **Deck fixes:** Clear all `setTimeout` timers on unmount; synchronize `order` state cleanly when `cards` prop IDs change; prevent swipe pointer-up gestures from also triggering `onClick`; preserve full arrow-key navigation and ARIA labels.
+- **Interaction model:**
+  - Clicking a **non-top** card lifts and brings it to the top of the deck.
+  - Clicking the **top** card opens the **Expandable Detail Window** with a smooth shared-element transition (`motion` `layoutId` / spring physics).
+- **Expandable Detail Window:**
+  - Contents: short objective, persisted interactive checklist (`estMinutes` + checkbox), **"What you will learn"**, estimated time, resources/links, **`Complete`** button (marks remaining items on that card done immediately, updating streak and progress), plus optional **`Show your work`** action for GitHub/note verification on Learn/Project.
+  - Closes on `Escape` or backdrop outside click with reverse animation; focus is trapped inside while open and restored to the card on close.
+
+### 4.3 Deterministic Streak System & Logo Easter Egg
+- **Data source:** Store `completedDates: string[]` of local-timezone ISO dates (`YYYY-MM-DD`) in `CompassState` (`localStorage`), never a mutable counter.
+- **Day completion rule:** A local date `D` counts as complete when **all tasks scheduled for `D` are done** (and at least 1 task was scheduled for `D`).
+- **Empty days rule:** Days with `0` scheduled tasks are **neutral** (they neither add to the streak nor break an existing streak).
+- **Derivation (`src/lib/streak.ts`):**
+  - `currentStreak`: Count of consecutive completed scheduled days ending at `today` (or at the most recent scheduled day before `today` if `today` still has unfinished tasks and no earlier scheduled day was missed). Any scheduled day that passed completely without all its tasks completed resets `currentStreak` to `0`.
+  - `bestStreak`: Maximum consecutive completed scheduled-day run across `completedDates` (accounting for neutral empty days).
+- **Edge cases handled & unit-tested:** Local timezone formatting (no UTC off-by-one shifts), midnight rollover, un-ticking a task today removes `today` from `completedDates` and recalculates `currentStreak`/`bestStreak` deterministically, and neutral empty days.
+- **Feedback:** Completing today's final scheduled task shows one calm inline confirmation banner/toast (no confetti).
+- **Logo Easter Egg (`TopBar`):** Clicking the Skillo logo mark triggers a smooth 3D flip (`rotateY(180deg)` with `perspective` and `backface-visibility: hidden`), replacing the logo with only the large centered `currentStreak` integer (`0` when 0) in the exact same footprint. Flips back automatically after `~2.5s` or on another click. Under `prefers-reduced-motion`, uses a quick opacity crossfade. Undocumented in UI.
+
+### 4.4 My Progress (`/progress`)
+- **Config (`src/lib/progress-config.ts`):**
+  ```ts
+  export const PROGRESS_WEIGHTS = {
+    learning: 0.35,
+    projects: 0.30,
+    internships: 0.20,
+    hackathons: 0.15,
+  } as const;
+  ```
+- **Calculations:**
+  - **Learning:** `completed learning checklist items / total learning checklist items for current level`
+  - **Projects:** `verified project milestones done / level milestone target` (`Level 1: 2`, `Level 2: 3`, `Level 3: 4`)
+  - **Internships:** `applied or prepared internships / saved internships` (returns `0` when 0 saved, with clear prompt)
+  - **Hackathons:** `applied or prepared hackathons / saved hackathons` (returns `0` when 0 saved)
+  - **Overall:** Weighted average using `PROGRESS_WEIGHTS` (`0–100%`).
+- **Layout:**
+  - Top **Overall** progress card (large tabular score, one-word status like `Steady` / `Strong` / `Starting`, segmented ring or bar, one plain-language summary sentence).
+  - 2x2 grid of **Individual Progress** cards (**Learning**, **Projects**, **Internships**, **Hackathons**) styled after the VO2-Max reference card: large number, one-word status, segmented ring, one plain-language sentence, zero outlines.
+  - Dedicated **Streak & Best Streak** card.
+  - **Editable Student Profile** card + **What you shipped** timeline retained on this page.
+  - Rings and numeric counters animate smoothly on **first view only**.
+
+### 4.5 Opportunities (`/opportunities`)
+- **Segmented control:** `Hackathons | Internships` using flat token styling (no borders).
+- **Shared card layout:** Title, organisation/platform, deadline `Badge` (urgent <= 3d uses `--color-urgent-bg`), short details, fit indicator, `Apply / Open` link, and `Save` / status toggle (`Saved`, `Prepared`, `Applied` feeding My Progress). Clicking a card expands into the same Detail Window pattern.
+- **Internship-specific actions (in card & detail window):**
+  1. **"Add extra prep hours":** Previews adding a scheduled prep block to Today's / This week's plan, asks confirmation, applies, and offers **Undo**.
+  2. **"Switch current learning to internship prep":** Previews re-prioritizing this week's learning roadmap toward the internship's required skills, asks confirmation, applies, and offers **Undo**.
+- **Add Any Opportunity flow:** Paste text or upload a screenshot image -> calls `/api/opportunities/extract` (Gemini multimodal structured JSON) -> extracts Hackathon or Internship details (title, org, deadline, type, required skills, link, summary) -> saves to `localStorage` custom opportunities.
+
+### 4.6 AI Help (`/ai-help`)
+- **Layout:** Clean header (`AI Help` + compact `Reset` button), centered empty state greeting the student by name (e.g., `"Morning, Aarav!"`), rounded pinned composer (`+` attachment/context chip or quick prompt action + Send button), and flat soft preset chips (`no outline`) above/below the empty prompt:
+  - *"What should I focus on today?"*
+  - *"Explain this week's roadmap"*
+  - *"Am I on track for my level?"*
+  - *"Help me prep for my internship"*
+- **Preset chip behavior:** Clicking a preset chip fetches a structured response (Short answer, Steps, What to do next) and expands into the shared Detail Window.
+- **Threaded chat:** Typing in the composer enters a standard chat thread backed by `/api/ai-help` (server-side Gemini streaming via `ReadableStream`, never exposing `GEMINI_API_KEY`).
+- **Context & Guardrails:** Prepends a live context summary of the student's `stream`, `level`, `currentWeek` roadmap, today's/week's tasks, `My Progress` metrics, and `savedOpportunities` to every request. Answers **only** study, roadmap, project, career-prep, and Skillo-related questions; politely redirects off-topic queries in one sentence.
+- **Scroll & stability:** Streams tokens cleanly; auto-scrolls to bottom **only** when the user is already near the bottom (`scrollHeight - scrollTop - clientHeight < 80px`); never yanks scroll while reading history; composer stays pinned; zero layout jump.
 
 ---
 
-## 8. Environment Variables & Cloud Run Deployment Checklist
+## 5. Phased Delivery Plan
 
-1. **Required:** `GEMINI_API_KEY` — Free tier from Google AI Studio (`https://aistudio.google.com/`).
-2. **Recommended (Rate-Limit Insurance):** `GITHUB_TOKEN` — Free GitHub Personal Access Token with **no scopes** (raises public repo API limit from 60/hr to 5,000/hr across shared Cloud Run IPs).
-3. **Deployment:** Next.js `output: 'standalone'` + `Dockerfile` deployed to **Google Cloud Run** (`--allow-unauthenticated` for public `*.run.app` judge access), with `GEMINI_API_KEY` and `GITHUB_TOKEN` configured as Cloud Run environment variables (never committed to git).
+1. **Phase 1:** Tokens, coolors theme, `components.json`, shared `Badge` & `Indicator`, remove outlines/translucent tints, multi-route shell (`/`, `/progress`, `/opportunities`, `/ai-help`).
+2. **Phase 2:** Landing page redesign with 2–3 calm 60fps looping elements (`prefers-reduced-motion`).
+3. **Phase 3:** Fan Deck integration (`src/components/ui/fan-deck-card.tsx`) + `motion` shared-element Detail Window + daily task scheduling.
+4. **Phase 4:** Deterministic streak logic (`src/lib/streak.ts` + Vitest tests) + calm completion feedback + 3D Logo Easter Egg.
+5. **Phase 5:** My Progress rebuild (`Overall` + 4 VO2-Max cards + `Streak` card + `Profile` + `What you shipped`).
+6. **Phase 6:** Opportunities page (`Hackathons | Internships` segmented control, `data/internships-cache.json`, `/api/opportunities/extract`, prep-hours & switch-learning actions with preview/confirm/undo).
+7. **Phase 7:** AI Help page (`/ai-help` + `/api/ai-help` streaming route, preset chips -> Detail Window, smart scroll).
+8. **Phase 8:** Final pass — animation consistency, WCAG AA contrast audit, keyboard & reduced-motion audit, desktop & mobile visual verification, `docs/SPEC.md` final sync.
 
----
+## 6. Definition of Done
 
-## 9. Left to the Builder (Implementation Details)
-
-- Visual layout, typography, color tokens, stepped progress text, button-disable loading states, and Skill Radar chart component (SVG or Recharts).
-- `Dockerfile` + `next.config.*` (`output: 'standalone'`) for Google Cloud Run deployment.
-- Prompt engineering, untrusted-data wrapping in `verifyProof`, and strict JSON schema definitions + validation for the 3 Gemini calls (`diagnoseAndPlan`, `replanDiff`, `verifyProof`).
-- Static 9-question probe bank (`3` tracks × `3` MCQs) and seed contents of `data/hackathons-cache.json` (12–15 realistic beginner-friendly Indian & global hackathons across Unstop, Devfolio, MLH, Kaggle, and SIH themes).
-- Deterministic 5-step GitHub pre-check, in-memory repo cache, `10s` timeout + `429`/`5xx` single-retry wrapper, and realistic schema-valid fallback payloads.
+- Consistent flat-surface token aesthetic across every route; zero outlines or translucent tint boxes on cards/chips/badges.
+- Zero console errors and zero layout shifts in animations.
+- Unit tests passing for streak edge cases, progress calculations, and existing suites (`npm test`, `npm run typecheck`, `npm run build`).
+- Desktop (`1440px`) and mobile (`390px`) verified in a real browser after every phase.

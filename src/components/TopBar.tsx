@@ -1,44 +1,50 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { Bookmark, MoreHorizontal, RotateCcw } from "lucide-react";
-import type { BottomTab } from "@/components/BottomNav";
 import { ModalPortal } from "@/components/ModalPortal";
-import type { SprintMode } from "@/lib/types";
+import { useCompass } from "@/components/CompassProvider";
 
-const DESKTOP_TABS: Array<{ id: BottomTab; label: string }> = [
-  { id: "this-week", label: "This week" },
-  { id: "progress", label: "My progress" },
-  { id: "hackathons", label: "Opportunities" },
-  { id: "profile", label: "Profile" },
-];
+export const NAV_ROUTES = [
+  { href: "/", label: "This week" },
+  { href: "/progress", label: "My progress" },
+  { href: "/opportunities", label: "Opportunities" },
+  { href: "/ai-help", label: "AI Help" },
+] as const;
 
-interface TopBarProps {
-  mode?: SprintMode | null;
-  hasActiveSprint: boolean;
-  activeTab?: BottomTab;
-  onChangeTab?: (tab: BottomTab) => void;
-  isBusy: boolean;
-  onLoadSampleScenario: () => void;
-  onReset: () => void;
-  onBrandClick?: () => void;
-}
+export function TopBar() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const {
+    profile,
+    sprint,
+    isBusy,
+    showDiagnostic,
+    setShowDiagnostic,
+    handleReset,
+    streakStats,
+  } = useCompass();
 
-export function TopBar({
-  hasActiveSprint,
-  activeTab = "this-week",
-  onChangeTab,
-  isBusy,
-  onReset,
-  onBrandClick,
-}: TopBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [logoFlipped, setLogoFlipped] = useState(false);
+  const flipTimerRef = useRef<number | null>(null);
 
+  const hasActiveSprint = Boolean(profile && sprint);
   const activeIndex = Math.max(
     0,
-    DESKTOP_TABS.findIndex((t) => t.id === activeTab)
+    NAV_ROUTES.findIndex((r) => r.href === pathname)
   );
+
+  useEffect(() => {
+    return () => {
+      if (flipTimerRef.current !== null) {
+        window.clearTimeout(flipTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!menuOpen && !confirmOpen) return;
@@ -52,57 +58,96 @@ export function TopBar({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [menuOpen, confirmOpen]);
 
-  const brandContent = (
-    <div className="flex items-center gap-2.5">
-      <div className="w-9 h-9 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
-        <Bookmark className="w-4 h-4 fill-current" strokeWidth={1.75} aria-hidden="true" />
-      </div>
-      <span className="text-lg font-bold tracking-tight text-text-primary font-[family-name:var(--font-display-stack)]">
+  function handleLogoClick() {
+    if (!hasActiveSprint && showDiagnostic) {
+      setShowDiagnostic(false);
+      return;
+    }
+
+    if (flipTimerRef.current !== null) {
+      window.clearTimeout(flipTimerRef.current);
+      flipTimerRef.current = null;
+    }
+
+    setLogoFlipped((prev) => {
+      const next = !prev;
+      if (next) {
+        flipTimerRef.current = window.setTimeout(() => {
+          setLogoFlipped(false);
+          flipTimerRef.current = null;
+        }, 2500);
+      }
+      return next;
+    });
+  }
+
+  const logoButton = (
+    <div className="flex items-center gap-3">
+      <button
+        type="button"
+        onClick={handleLogoClick}
+        aria-label="Skillo"
+        className="min-w-[44px] min-h-[44px] -ml-1 flex items-center justify-center rounded-xl"
+      >
+        <span className="logo-flip-scene block w-10 h-10 shrink-0">
+          <span
+            className="logo-flip-card block w-full h-full"
+            data-flipped={logoFlipped ? "true" : "false"}
+          >
+            <span className="logo-flip-face logo-flip-front bg-teal text-white">
+              <Bookmark
+                className="w-4 h-4 fill-current"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            </span>
+            <span
+              className="logo-flip-face logo-flip-back bg-aqua text-text-primary font-[family-name:var(--font-display-stack)] text-[20px] font-bold leading-none tabular-nums"
+              aria-hidden={!logoFlipped}
+            >
+              {streakStats.currentStreak}
+            </span>
+          </span>
+        </span>
+      </button>
+
+      <Link
+        href="/"
+        onClick={() => {
+          if (!hasActiveSprint && showDiagnostic) setShowDiagnostic(false);
+        }}
+        className="min-h-[44px] px-1 rounded-xl flex items-center text-[19px] font-bold tracking-tight text-text-primary font-[family-name:var(--font-display-stack)]"
+      >
         Skillo
-      </span>
+      </Link>
     </div>
   );
 
   return (
     <>
-      <header className="border-b border-border bg-bg-surface sticky top-0 z-30">
-        <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+      <header className="bg-bg-surface sticky top-0 z-30">
+        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
           <div className="flex items-center gap-10">
-            {onBrandClick ? (
-              <button
-                type="button"
-                onClick={onBrandClick}
-                className="min-h-[44px] px-1.5 -ml-1.5 rounded-xl hover:bg-bg-subtle flex items-center"
-                title="Back to Skillo home"
-              >
-                {brandContent}
-              </button>
-            ) : (
-              brandContent
-            )}
+            {logoButton}
 
-            {hasActiveSprint && onChangeTab && (
-              <nav
-                aria-label="Primary navigation"
-                className="hidden lg:block relative"
-              >
-                <div className="grid grid-cols-4 w-[480px]">
-                  {DESKTOP_TABS.map((tab) => {
-                    const active = activeTab === tab.id;
+            {hasActiveSprint && (
+              <nav aria-label="Primary navigation" className="hidden lg:block relative">
+                <div className="grid grid-cols-4 w-[500px]">
+                  {NAV_ROUTES.map((route) => {
+                    const active = pathname === route.href;
                     return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => onChangeTab(tab.id)}
+                      <Link
+                        key={route.href}
+                        href={route.href}
                         aria-current={active ? "page" : undefined}
-                        className={`min-h-[44px] px-3 text-[15px] text-center transition-colors duration-[var(--duration-tab)] ease-[var(--ease-enter)] ${
+                        className={`min-h-[44px] px-3 flex items-center justify-center text-[15px] transition-colors duration-[var(--duration-tab)] ease-[var(--ease-out)] ${
                           active
-                            ? "text-text-primary font-semibold"
+                            ? "text-text-primary font-bold"
                             : "text-text-muted font-medium hover:text-text-primary"
                         }`}
                       >
-                        {tab.label}
-                      </button>
+                        {route.label}
+                      </Link>
                     );
                   })}
                 </div>
@@ -111,7 +156,7 @@ export function TopBar({
                   className="nav-pill-track pointer-events-none absolute -bottom-[10px] left-0 w-1/4 px-3"
                   style={{ transform: `translateX(${activeIndex * 100}%)` }}
                 >
-                  <div className="h-[2px] w-full bg-primary rounded-full" />
+                  <div className="h-[3px] w-full bg-teal rounded-full" />
                 </div>
               </nav>
             )}
@@ -125,7 +170,7 @@ export function TopBar({
                 onClick={() => setMenuOpen((prev) => !prev)}
                 aria-label="Open menu"
                 aria-expanded={menuOpen}
-                className="min-h-[44px] min-w-[44px] rounded-xl text-text-secondary hover:bg-bg-subtle hover:text-text-primary inline-flex items-center justify-center"
+                className="min-h-[44px] min-w-[44px] rounded-xl bg-slate-soft text-text-secondary hover:bg-periwinkle-soft hover:text-text-primary inline-flex items-center justify-center"
               >
                 <MoreHorizontal className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
               </button>
@@ -139,7 +184,7 @@ export function TopBar({
                   />
                   <div
                     role="menu"
-                    className="absolute right-0 mt-2 w-48 rounded-2xl border border-border bg-bg-surface shadow-[var(--shadow-overlay)] p-1.5 z-50 verify-pop"
+                    className="absolute right-0 mt-2 w-48 rounded-2xl bg-bg-surface shadow-[var(--shadow-overlay)] p-2 z-50 verify-pop"
                   >
                     <button
                       type="button"
@@ -148,7 +193,7 @@ export function TopBar({
                         setMenuOpen(false);
                         setConfirmOpen(true);
                       }}
-                      className="w-full min-h-[44px] px-3 rounded-xl text-left text-sm font-medium text-error-ink hover:bg-error-bg inline-flex items-center gap-2"
+                      className="w-full min-h-[44px] px-3.5 rounded-xl text-left text-sm font-semibold text-urgent-ink hover:bg-urgent-bg inline-flex items-center gap-2"
                     >
                       <RotateCcw className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                       <span>Start over</span>
@@ -172,12 +217,9 @@ export function TopBar({
               if (e.target === e.currentTarget) setConfirmOpen(false);
             }}
           >
-            <div className="w-full max-w-sm rounded-2xl border border-border bg-bg-surface shadow-[var(--shadow-overlay)] p-6 space-y-4 modal-enter">
+            <div className="w-full max-w-sm rounded-2xl bg-bg-surface shadow-[var(--shadow-overlay)] p-6 space-y-4 modal-enter">
               <div className="space-y-1.5">
-                <h2
-                  id="reset-confirm-title"
-                  className="text-lg font-bold text-text-primary"
-                >
+                <h2 id="reset-confirm-title" className="text-lg font-bold text-text-primary">
                   Start over?
                 </h2>
                 <p className="text-[17px] text-text-secondary">
@@ -188,7 +230,7 @@ export function TopBar({
                 <button
                   type="button"
                   onClick={() => setConfirmOpen(false)}
-                  className="min-h-[44px] px-4 rounded-xl text-sm font-semibold border border-border text-text-primary hover:bg-bg-subtle"
+                  className="min-h-[44px] px-4 rounded-xl text-sm font-semibold bg-slate-soft text-text-primary hover:bg-periwinkle-soft"
                 >
                   Keep plan
                 </button>
@@ -196,9 +238,10 @@ export function TopBar({
                   type="button"
                   onClick={() => {
                     setConfirmOpen(false);
-                    onReset();
+                    handleReset();
+                    router.push("/");
                   }}
-                  className="min-h-[44px] px-4 rounded-xl text-sm font-semibold bg-error-ink text-white hover:opacity-90"
+                  className="min-h-[44px] px-4 rounded-xl text-sm font-semibold bg-urgent-ink text-white hover:opacity-90"
                 >
                   Start over
                 </button>

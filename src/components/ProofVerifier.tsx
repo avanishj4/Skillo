@@ -25,10 +25,7 @@ interface ProofVerifierProps {
   onResult: (log: VerificationLog) => void;
 }
 
-const VERIFY_STEPS = [
-  "Checking your link…",
-  "Reviewing your work…",
-];
+const VERIFY_STEPS = ["Checking your link…", "Reviewing your work…"];
 
 export function ProofVerifier({
   profile,
@@ -153,10 +150,10 @@ export function ProofVerifier({
         if (e.key === "Escape" && !isVerifying) onClose();
       }}
     >
-      <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl border border-border bg-bg-surface shadow-[var(--shadow-overlay)] overflow-hidden max-h-[92vh] flex flex-col verify-pop">
-        <div className="px-6 py-4 border-b border-border flex items-start justify-between gap-3">
+      <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-bg-surface shadow-[var(--shadow-overlay)] overflow-hidden max-h-[92vh] flex flex-col verify-pop">
+        <div className="px-6 py-5 bg-periwinkle-soft flex items-start justify-between gap-3">
           <div>
-            <p className="text-sm font-medium text-primary">Show your work</p>
+            <p className="text-sm font-semibold text-teal">Show your work</p>
             <h2
               id="verifier-title"
               className="text-lg font-bold text-text-primary leading-snug"
@@ -169,7 +166,7 @@ export function ProofVerifier({
             disabled={isVerifying}
             onClick={onClose}
             aria-label="Close"
-            className="min-w-[44px] min-h-[44px] rounded-xl border border-border flex items-center justify-center text-text-secondary hover:bg-bg-subtle shrink-0"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-bg-surface flex items-center justify-center text-text-secondary hover:bg-periwinkle shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -178,7 +175,7 @@ export function ProofVerifier({
         <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div
-              className="inline-flex rounded-xl border border-border bg-bg-subtle p-1"
+              className="inline-flex rounded-xl bg-slate-soft p-1"
               role="tablist"
               aria-label="How to show your work"
             >
@@ -192,9 +189,9 @@ export function ProofVerifier({
                   setError(null);
                   setLatestFeedback(null);
                 }}
-                className={`min-h-[44px] px-3.5 rounded-lg text-sm font-medium inline-flex items-center gap-1.5 ${
+                className={`min-h-[44px] px-3.5 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 ${
                   proofType === "github"
-                    ? "bg-bg-surface text-text-primary border border-border font-semibold"
+                    ? "bg-bg-surface text-text-primary"
                     : "text-text-muted hover:text-text-primary"
                 }`}
               >
@@ -211,9 +208,9 @@ export function ProofVerifier({
                   setError(null);
                   setLatestFeedback(null);
                 }}
-                className={`min-h-[44px] px-3.5 rounded-lg text-sm font-medium inline-flex items-center gap-1.5 ${
+                className={`min-h-[44px] px-3.5 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 ${
                   proofType === "text"
-                    ? "bg-bg-surface text-text-primary border border-border font-semibold"
+                    ? "bg-bg-surface text-text-primary"
                     : "text-text-muted hover:text-text-primary"
                 }`}
               >
@@ -226,7 +223,7 @@ export function ProofVerifier({
               type="button"
               disabled={isVerifying}
               onClick={handleInsertSampleProof}
-              className="min-h-[44px] px-2 text-sm font-medium text-primary hover:text-primary-hover underline underline-offset-4"
+              className="min-h-[44px] px-3 rounded-xl text-sm font-semibold text-teal hover:bg-teal-soft"
             >
               Try an example
             </button>
@@ -234,7 +231,7 @@ export function ProofVerifier({
 
           {proofType === "github" ? (
             <label className="block space-y-2">
-              <span className="text-sm font-medium text-text-primary">
+              <span className="text-sm font-semibold text-text-primary">
                 Paste your public GitHub link
               </span>
               <input
@@ -246,16 +243,14 @@ export function ProofVerifier({
                   if (error) setError(null);
                 }}
                 placeholder="https://github.com/username/repo-name"
-                className={`w-full min-h-[48px] rounded-xl border px-4 text-base text-text-primary placeholder:text-text-muted ${
-                  error
-                    ? "border-error-ink bg-error-bg"
-                    : "border-border bg-bg-surface focus:border-primary"
+                className={`w-full min-h-[48px] rounded-xl px-4 text-base text-text-primary placeholder:text-text-muted focus:outline-none ${
+                  error ? "bg-urgent-bg text-urgent-ink" : "bg-slate-soft focus:bg-periwinkle-soft"
                 }`}
               />
             </label>
           ) : (
             <label className="block space-y-2">
-              <span className="text-sm font-medium text-text-primary">
+              <span className="text-sm font-semibold text-text-primary">
                 Paste code or write 2 lines on what you built
               </span>
               <textarea
@@ -267,10 +262,8 @@ export function ProofVerifier({
                   if (error) setError(null);
                 }}
                 placeholder="Write 2–3 sentences or paste your code snippet..."
-                className={`w-full rounded-xl border p-4 text-base text-text-primary placeholder:text-text-muted ${
-                  error
-                    ? "border-error-ink bg-error-bg"
-                    : "border-border bg-bg-surface focus:border-primary"
+                className={`w-full rounded-xl p-4 text-base text-text-primary placeholder:text-text-muted focus:outline-none ${
+                  error ? "bg-urgent-bg text-urgent-ink" : "bg-slate-soft focus:bg-periwinkle-soft"
                 }`}
               />
             </label>
@@ -279,7 +272,7 @@ export function ProofVerifier({
           {error && (
             <div
               role="alert"
-              className="rounded-xl border border-error-border bg-error-bg p-4 flex items-start gap-2.5 text-sm text-error-ink"
+              className="rounded-xl bg-urgent-bg p-4 flex items-start gap-2.5 text-sm font-medium text-urgent-ink"
             >
               <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
               <p>{error}</p>
@@ -289,21 +282,21 @@ export function ProofVerifier({
           {latestFeedback && (
             <div
               role="status"
-              className={`rounded-xl border p-4 space-y-2 verify-pop ${
+              className={`rounded-xl p-4 space-y-2 verify-pop ${
                 latestFeedback.verdict === "VERIFIED"
-                  ? "border-verified-border bg-verified-bg text-verified-ink"
-                  : "border-warning-border bg-warning-bg text-warning-ink"
+                  ? "bg-deep-green-soft text-text-primary"
+                  : "bg-warning-bg text-warning-ink"
               }`}
             >
               <div className="flex items-center gap-2 font-semibold text-base">
                 {latestFeedback.verdict === "VERIFIED" ? (
                   <>
-                    <CheckCircle2 className="w-5 h-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <CheckCircle2 className="w-5 h-5 shrink-0 text-deep-green" strokeWidth={2} aria-hidden="true" />
                     <span>Work verified. This counts toward your progress.</span>
                   </>
                 ) : (
                   <>
-                    <AlertTriangle className="w-5 h-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <AlertTriangle className="w-5 h-5 shrink-0" strokeWidth={2} aria-hidden="true" />
                     <span>Needs one small fix</span>
                   </>
                 )}
@@ -316,7 +309,7 @@ export function ProofVerifier({
             <button
               type="button"
               onClick={onClose}
-              className="w-full min-h-[48px] px-6 py-3 rounded-xl text-base font-semibold bg-primary text-white hover:bg-primary-hover"
+              className="w-full min-h-[48px] px-6 py-3 rounded-xl text-base font-semibold bg-deep-green text-white hover:opacity-95"
             >
               Done
             </button>
@@ -324,7 +317,7 @@ export function ProofVerifier({
             <button
               type="submit"
               disabled={isVerifying}
-              className="w-full min-h-[48px] px-6 py-3 rounded-xl text-base font-semibold bg-primary text-white hover:bg-primary-hover inline-flex items-center justify-center gap-2"
+              className="w-full min-h-[48px] px-6 py-3 rounded-xl text-base font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2"
             >
               {isVerifying ? (
                 <>

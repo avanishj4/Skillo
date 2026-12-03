@@ -1,5 +1,7 @@
 import type {
   CompassState,
+  MatchedOpportunity,
+  SavedOpportunityEntry,
   SkillRadar,
   StudentProfile,
   VerificationLog,
@@ -16,6 +18,10 @@ const KEYS = {
   profile: "compass_profile",
   sprint: "compass_sprint",
   logs: "compass_logs",
+  completedDates: "skillo_completed_dates",
+  scheduledDates: "skillo_scheduled_dates",
+  savedOpportunities: "skillo_saved_opportunities",
+  customOpportunities: "skillo_custom_opportunities",
 } as const;
 
 function getDefaultStorage(): StorageAdapter | null {
@@ -77,6 +83,67 @@ export function resetCompassState(
   storage.removeItem(KEYS.profile);
   storage.removeItem(KEYS.sprint);
   storage.removeItem(KEYS.logs);
+  storage.removeItem(KEYS.completedDates);
+  storage.removeItem(KEYS.scheduledDates);
+  storage.removeItem(KEYS.savedOpportunities);
+  storage.removeItem(KEYS.customOpportunities);
+}
+
+export function loadStreakHistory(
+  storage: StorageAdapter | null = getDefaultStorage()
+): { completedDates: string[]; scheduledDates: string[] } {
+  if (!storage) return { completedDates: [], scheduledDates: [] };
+  const completed = safeParse<string[]>(storage.getItem(KEYS.completedDates));
+  const scheduled = safeParse<string[]>(storage.getItem(KEYS.scheduledDates));
+  return {
+    completedDates: Array.isArray(completed) ? completed : [],
+    scheduledDates: Array.isArray(scheduled) ? scheduled : [],
+  };
+}
+
+export function saveStreakHistory(
+  history: { completedDates: string[]; scheduledDates: string[] },
+  storage: StorageAdapter | null = getDefaultStorage()
+): void {
+  if (!storage) return;
+  storage.setItem(KEYS.completedDates, JSON.stringify(history.completedDates));
+  storage.setItem(KEYS.scheduledDates, JSON.stringify(history.scheduledDates));
+}
+
+export function loadSavedOpportunities(
+  storage: StorageAdapter | null = getDefaultStorage()
+): SavedOpportunityEntry[] {
+  if (!storage) return [];
+  const parsed = safeParse<SavedOpportunityEntry[]>(
+    storage.getItem(KEYS.savedOpportunities)
+  );
+  return Array.isArray(parsed) ? parsed : [];
+}
+
+export function saveSavedOpportunities(
+  entries: SavedOpportunityEntry[],
+  storage: StorageAdapter | null = getDefaultStorage()
+): void {
+  if (!storage) return;
+  storage.setItem(KEYS.savedOpportunities, JSON.stringify(entries));
+}
+
+export function loadCustomOpportunities(
+  storage: StorageAdapter | null = getDefaultStorage()
+): MatchedOpportunity[] {
+  if (!storage) return [];
+  const parsed = safeParse<MatchedOpportunity[]>(
+    storage.getItem(KEYS.customOpportunities)
+  );
+  return Array.isArray(parsed) ? parsed : [];
+}
+
+export function saveCustomOpportunities(
+  items: MatchedOpportunity[],
+  storage: StorageAdapter | null = getDefaultStorage()
+): void {
+  if (!storage) return;
+  storage.setItem(KEYS.customOpportunities, JSON.stringify(items));
 }
 
 export function applyRadarDelta(

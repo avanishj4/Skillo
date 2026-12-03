@@ -1,71 +1,63 @@
 "use client";
 
-import { CalendarDays, TrendingUp, Trophy, User } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { CalendarDays, Compass, MessageSquare, TrendingUp } from "lucide-react";
 
-export type BottomTab = "this-week" | "progress" | "hackathons" | "profile";
+export type BottomTab = "this-week" | "progress" | "hackathons" | "ai-help";
 
-const NAV_ITEMS: Array<{
-  id: BottomTab;
-  label: string;
-  icon: typeof CalendarDays;
-}> = [
-  { id: "this-week", label: "This week", icon: CalendarDays },
-  { id: "progress", label: "My progress", icon: TrendingUp },
-  { id: "hackathons", label: "Opportunities", icon: Trophy },
-  { id: "profile", label: "Profile", icon: User },
-];
+const NAV_ITEMS = [
+  { href: "/", id: "this-week", label: "This week", icon: CalendarDays },
+  { href: "/progress", id: "progress", label: "Progress", icon: TrendingUp },
+  { href: "/opportunities", id: "hackathons", label: "Opportunities", icon: Compass },
+  { href: "/ai-help", id: "ai-help", label: "AI Help", icon: MessageSquare },
+] as const;
 
-interface BottomNavProps {
-  activeTab: BottomTab;
-  onChangeTab: (tab: BottomTab) => void;
-}
-
-export function BottomNav({ activeTab, onChangeTab }: BottomNavProps) {
+export function BottomNav() {
+  const pathname = usePathname();
   const activeIndex = Math.max(
     0,
-    NAV_ITEMS.findIndex((item) => item.id === activeTab)
+    NAV_ITEMS.findIndex((item) => item.href === pathname)
   );
 
   return (
     <nav
       aria-label="Main navigation"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-border bg-bg-surface pb-[env(safe-area-inset-bottom)]"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-bg-surface shadow-[var(--shadow-overlay)] pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="max-w-[760px] mx-auto px-2 py-1.5">
+      <div className="max-w-[760px] mx-auto px-1.5 py-2">
         <div className="relative grid grid-cols-4">
-          {/* Sliding Pill Indicator (transform only) */}
           <div
             aria-hidden="true"
-            className="nav-pill-track pointer-events-none absolute inset-y-0 left-0 w-1/4 px-1"
+            className="nav-pill-track pointer-events-none absolute inset-y-0 left-0 w-1/4 px-0.5"
             style={{ transform: `translateX(${activeIndex * 100}%)` }}
           >
-            <div className="w-full h-full rounded-2xl bg-primary-soft border border-primary/15" />
+            <div className="w-full h-full rounded-2xl bg-aqua-soft" />
           </div>
 
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const active = activeTab === item.id;
+            const active = pathname === item.href;
             return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onChangeTab(item.id)}
+              <Link
+                key={item.href}
+                href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`group relative z-10 min-h-[52px] py-1.5 px-1 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-xs sm:text-sm transition-colors duration-[var(--duration-tab)] ease-[var(--ease-enter)] ${
+                className={`group relative z-10 min-h-[52px] py-1.5 px-0.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[11px] sm:text-sm tracking-[-0.01em] transition-colors duration-[var(--duration-tab)] ease-[var(--ease-out)] ${
                   active
-                    ? "text-primary-soft-ink font-semibold"
+                    ? "text-text-primary font-bold"
                     : "text-text-muted font-medium hover:text-text-primary"
                 }`}
               >
                 <Icon
-                  className={`w-5 h-5 transition-transform duration-[var(--duration-fast)] ease-[var(--ease-enter)] group-active:scale-90 ${
-                    active ? "scale-105" : "scale-100"
+                  className={`w-5 h-5 transition-transform duration-[var(--duration-fast)] ease-[var(--ease-out)] group-active:scale-90 ${
+                    active ? "scale-105 text-teal" : "scale-100"
                   }`}
-                  strokeWidth={active ? 2 : 1.75}
+                  strokeWidth={active ? 2.1 : 1.75}
                   aria-hidden="true"
                 />
                 <span className="truncate max-w-full">{item.label}</span>
-              </button>
+              </Link>
             );
           })}
         </div>

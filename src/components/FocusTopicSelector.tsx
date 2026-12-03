@@ -21,13 +21,14 @@ export function FocusTopicSelector({
   const trimmed = value.trim();
   const isAuto = !trimmed || trimmed.toLowerCase() === "auto";
   const presets = STREAM_FOCUS_TOPICS[stream] ?? STREAM_FOCUS_TOPICS["not-sure"];
-  const isPreset = !isAuto && presets.some((p) => p.toLowerCase() === trimmed.toLowerCase());
+  const isPreset =
+    !isAuto && presets.some((p) => p.toLowerCase() === trimmed.toLowerCase());
   const customInputValue = isAuto || isPreset ? "" : value;
 
   return (
     <div className="space-y-3">
       <div className="space-y-0.5">
-        <p className="text-sm font-medium text-text-primary">{label}</p>
+        <p className="text-sm font-semibold text-text-primary">{label}</p>
         <p className="text-sm text-text-muted">
           Pick a language or topic, or let Skillo choose for your stream.
         </p>
@@ -37,10 +38,10 @@ export function FocusTopicSelector({
         type="button"
         aria-pressed={isAuto}
         onClick={() => onChange("auto")}
-        className={`w-full min-h-[56px] p-3.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition-transform duration-[var(--duration-fast)] active:scale-[0.99] ${
+        className={`w-full min-h-[56px] p-4 rounded-2xl text-left flex items-center justify-between gap-3 transition-colors duration-[var(--duration-fast)] ${
           isAuto
-            ? "border-primary-bright bg-primary-soft/50 text-text-primary"
-            : "border-border bg-bg-surface hover:bg-bg-subtle/60 text-text-primary"
+            ? "bg-periwinkle text-text-primary"
+            : "bg-slate-soft hover:bg-periwinkle-soft text-text-primary"
         }`}
       >
         <div className="space-y-0.5">
@@ -53,13 +54,11 @@ export function FocusTopicSelector({
         </div>
         <span
           aria-hidden="true"
-          className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${
-            isAuto ? "border-primary-bright" : "border-border-strong"
+          className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+            isAuto ? "bg-teal" : "bg-bg-surface"
           }`}
         >
-          {isAuto && (
-            <span className="w-3 h-3 rounded-full bg-primary-bright" />
-          )}
+          {isAuto && <span className="w-2.5 h-2.5 rounded-full bg-white" />}
         </span>
       </button>
 
@@ -73,10 +72,10 @@ export function FocusTopicSelector({
               type="button"
               aria-pressed={selected}
               onClick={() => onChange(topic)}
-              className={`min-h-[44px] px-3.5 py-2 rounded-full text-sm font-medium border transition-transform duration-[var(--duration-fast)] active:scale-[0.97] ${
+              className={`min-h-[44px] px-4 py-2 rounded-full text-sm font-semibold transition-colors duration-[var(--duration-fast)] ${
                 selected
-                  ? "border-primary bg-primary-soft text-primary-soft-ink font-semibold"
-                  : "border-border bg-bg-subtle/60 text-text-secondary hover:bg-primary-soft/60 hover:text-primary-soft-ink"
+                  ? "bg-teal text-white"
+                  : "bg-slate-soft text-text-secondary hover:bg-periwinkle-soft hover:text-text-primary"
               }`}
             >
               {topic}
@@ -96,7 +95,7 @@ export function FocusTopicSelector({
             onChange(next.trim() ? next : "auto");
           }}
           placeholder="Other topic (e.g. Rust, Docker, FastAPI)"
-          className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-border bg-bg-surface text-[17px] text-text-primary placeholder:text-text-muted"
+          className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-slate-soft text-[17px] text-text-primary placeholder:text-text-muted focus:bg-periwinkle-soft focus:outline-none"
         />
       </label>
     </div>

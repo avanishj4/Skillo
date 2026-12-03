@@ -62,16 +62,16 @@ export function TeammatePitchModal({
         if (e.key === "Escape") onClose();
       }}
     >
-      <div className="modal-enter w-full sm:max-w-lg rounded-t-[18px] sm:rounded-[18px] border border-[var(--tint-hack-border)] bg-bg-surface shadow-[var(--shadow-overlay)] overflow-hidden max-h-[92vh] flex flex-col">
-        <div className="px-6 py-4 border-b border-[var(--tint-hack-border)] bg-[var(--tint-hack-bg)] flex items-start justify-between gap-3">
+      <div className="modal-enter w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-bg-surface shadow-[var(--shadow-overlay)] overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-6 py-5 bg-aqua-soft flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-0.5">
             <h2
               id="teammate-pitch-title"
-              className="text-lg font-bold text-[var(--tint-hack-title)] leading-snug"
+              className="text-lg font-bold text-text-primary leading-snug"
             >
               Find a teammate
             </h2>
-            <p className="text-sm font-medium text-[var(--tint-hack-body)] truncate">
+            <p className="text-sm font-semibold text-text-secondary truncate">
               {hackathonTitle}
             </p>
           </div>
@@ -80,7 +80,7 @@ export function TeammatePitchModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="min-w-[44px] min-h-[44px] rounded-xl border border-[var(--tint-hack-border)] bg-bg-surface flex items-center justify-center text-[var(--tint-hack-title)] hover:bg-[var(--tint-hack-chip-bg)] shrink-0"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-bg-surface flex items-center justify-center text-text-primary hover:bg-aqua shrink-0"
           >
             <X className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
           </button>
@@ -95,7 +95,7 @@ export function TeammatePitchModal({
               value={pitch}
               onChange={(e) => setPitch(e.target.value)}
               rows={4}
-              className="w-full min-h-[128px] p-4 rounded-xl border border-[var(--tint-hack-border)] bg-[var(--tint-hack-bg)]/50 text-[17px] text-text-primary leading-relaxed focus:outline-none focus:border-primary"
+              className="w-full min-h-[128px] p-4 rounded-xl bg-slate-soft text-[17px] text-text-primary leading-relaxed focus:bg-periwinkle-soft focus:outline-none"
             />
           </label>
 
@@ -103,15 +103,15 @@ export function TeammatePitchModal({
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className={`min-h-[48px] px-4 py-3 rounded-xl text-base font-semibold border transition-colors duration-[120ms] inline-flex items-center justify-center gap-2 ${
+              className={`min-h-[48px] px-4 py-3 rounded-xl text-base font-semibold transition-colors duration-[120ms] inline-flex items-center justify-center gap-2 ${
                 copied
-                  ? "border-[var(--color-verified-border)] bg-[var(--color-verified-bg)] text-[var(--color-verified-ink)]"
-                  : "border-[var(--tint-hack-border)] bg-[var(--tint-hack-chip-bg)] text-[var(--tint-hack-title)] hover:bg-[var(--tint-hack-hover)]"
+                  ? "bg-deep-green-soft text-text-primary"
+                  : "bg-periwinkle-soft text-text-primary hover:bg-periwinkle"
               }`}
             >
               {copied ? (
                 <>
-                  <Check className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <Check className="w-4 h-4 shrink-0 text-deep-green" strokeWidth={2} aria-hidden="true" />
                   <span>Copied</span>
                 </>
               ) : (
@@ -126,7 +126,7 @@ export function TeammatePitchModal({
               href={`https://wa.me/?text=${encodeURIComponent(pitch)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-primary-hover min-h-[48px] px-4 py-3 rounded-xl text-base font-semibold bg-primary text-white hover:bg-primary-hover inline-flex items-center justify-center gap-2"
+              className="btn-primary-hover min-h-[48px] px-4 py-3 rounded-xl text-base font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2"
             >
               <Share2 className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>Share on WhatsApp</span>

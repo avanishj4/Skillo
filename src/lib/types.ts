@@ -84,6 +84,7 @@ export interface PlanChecklistItem {
   text: string;
   estMinutes?: number;
   done: boolean;
+  scheduledDate?: string;
 }
 
 export interface PlanResource {
@@ -119,16 +120,28 @@ export interface ProjectMilestone {
   diffReason?: string;
 }
 
+export type OpportunityType = "hackathon" | "internship";
+export type OpportunityPrepStatus = "saved" | "prepared" | "applied";
+
+export interface SavedOpportunityEntry {
+  id: string;
+  type: OpportunityType;
+  status: OpportunityPrepStatus;
+  updatedAt: string;
+}
+
 export interface MatchedOpportunity {
   id: string;
+  type?: OpportunityType;
   title: string;
   platform: string;
   deadline: string;
   readinessPct: number;
   fitReason: string;
   url: string;
-  source: "cache";
+  source: "cache" | "custom";
   tags?: string[];
+  requiredSkills?: string[];
   beginnerFriendly?: boolean;
   teamSize?: string;
   whoFor?: string;

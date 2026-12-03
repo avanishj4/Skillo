@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { LEVEL_LABELS, STREAM_META } from "@data/questions";
 import { FocusTopicSelector } from "@/components/FocusTopicSelector";
+import { Indicator } from "@/components/ui/indicator";
 import {
   createSkillCheckSession,
   IDK_OPTION_INDEX,
@@ -189,9 +190,9 @@ export function DiagnosticIntake({
   if (isSubmitting) {
     return (
       <div className="max-w-[640px] mx-auto px-4 sm:px-6 py-16">
-        <div className="rounded-2xl border border-border bg-bg-surface p-8 text-center space-y-4 verify-pop">
+        <div className="rounded-3xl bg-bg-surface p-8 sm:p-10 text-center space-y-4 verify-pop">
           <Loader2
-            className="w-8 h-8 text-primary spinner-fast mx-auto"
+            className="w-8 h-8 text-teal spinner-fast mx-auto"
             strokeWidth={1.75}
             aria-hidden="true"
           />
@@ -234,21 +235,20 @@ export function DiagnosticIntake({
   }
 
   return (
-    <div className="max-w-[640px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">
-      {/* Top Progress Bar + Back Button */}
+    <div className="max-w-[660px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={handleBack}
             disabled={step === "name" && !onBack}
-            className="min-h-[44px] px-3 -ml-3 rounded-xl text-sm font-medium text-text-secondary hover:bg-bg-subtle hover:text-text-primary inline-flex items-center gap-1.5"
+            className="min-h-[44px] px-3.5 -ml-2 rounded-xl text-sm font-semibold text-text-secondary hover:bg-periwinkle-soft hover:text-text-primary inline-flex items-center gap-1.5"
           >
             <ArrowLeft className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
             <span>Back</span>
           </button>
 
-          <span className="text-sm font-medium text-text-muted tabular-nums">
+          <span className="text-sm font-semibold text-text-muted tabular-nums">
             {step === "skill-check" && session
               ? `Question ${session.answers.length + 1} of up to 5`
               : step === "result"
@@ -258,23 +258,22 @@ export function DiagnosticIntake({
         </div>
 
         <div
-          className="w-full h-2 rounded-full bg-bg-subtle overflow-hidden"
+          className="w-full h-2.5 rounded-full bg-periwinkle-soft overflow-hidden"
           role="progressbar"
           aria-valuenow={progressPct}
           aria-valuemin={0}
           aria-valuemax={100}
         >
           <div
-            className="h-full w-full bg-gradient-progress rounded-full origin-left transition-transform duration-[var(--duration-base)] ease-[var(--ease-enter)]"
+            className="h-full w-full bg-teal rounded-full origin-left transition-transform duration-[var(--duration-base)] ease-[var(--ease-out)]"
             style={{ transform: `scaleX(${progressPct / 100})` }}
           />
         </div>
       </div>
 
-      {/* Step Card */}
       <div
         key={`${step}-${session?.answers.length ?? 0}`}
-        className="rounded-2xl border border-border bg-bg-surface p-6 sm:p-8 space-y-6 step-enter"
+        className="rounded-3xl bg-bg-surface p-6 sm:p-8 space-y-6 step-enter"
       >
         {step === "name" && (
           <>
@@ -288,7 +287,7 @@ export function DiagnosticIntake({
             </div>
 
             <label className="block space-y-2">
-              <span className="text-sm font-medium text-text-primary">
+              <span className="text-sm font-semibold text-text-primary">
                 Your first name
               </span>
               <input
@@ -302,7 +301,7 @@ export function DiagnosticIntake({
                   }
                 }}
                 placeholder="e.g. Aarav"
-                className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-border bg-bg-surface text-[17px] text-text-primary placeholder:text-text-muted"
+                className="w-full min-h-[52px] px-4 py-3 rounded-xl bg-slate-soft text-[17px] text-text-primary placeholder:text-text-muted focus:bg-periwinkle-soft focus:outline-none"
               />
             </label>
           </>
@@ -328,10 +327,10 @@ export function DiagnosticIntake({
                     key={id}
                     type="button"
                     onClick={() => setStream(id)}
-                    className={`w-full min-h-[64px] p-4 rounded-2xl border text-left flex items-center justify-between gap-3 transition-colors duration-[var(--duration-fast)] ${
+                    className={`w-full min-h-[64px] p-4 rounded-2xl text-left flex items-center justify-between gap-3 transition-colors duration-[var(--duration-fast)] ${
                       selected
-                        ? "border-primary bg-primary-soft/50 text-text-primary"
-                        : "border-border bg-bg-surface hover:bg-bg-subtle/60 text-text-primary"
+                        ? "bg-periwinkle text-text-primary"
+                        : "bg-slate-soft hover:bg-periwinkle-soft text-text-primary"
                     }`}
                   >
                     <div className="space-y-0.5">
@@ -344,14 +343,12 @@ export function DiagnosticIntake({
                     </div>
                     <span
                       aria-hidden="true"
-                      className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                        selected
-                          ? "border-primary"
-                          : "border-border-strong"
+                      className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+                        selected ? "bg-teal" : "bg-bg-surface"
                       }`}
                     >
                       {selected && (
-                        <span className="w-3 h-3 rounded-full bg-primary" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-white" />
                       )}
                     </span>
                   </button>
@@ -388,7 +385,7 @@ export function DiagnosticIntake({
                   }
                 }}
                 placeholder="e.g. Build my first real project"
-                className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-border bg-bg-surface text-[17px] text-text-primary placeholder:text-text-muted"
+                className="w-full min-h-[52px] px-4 py-3 rounded-xl bg-slate-soft text-[17px] text-text-primary placeholder:text-text-muted focus:bg-periwinkle-soft focus:outline-none"
               />
               <div className="flex flex-wrap gap-2 pt-1">
                 {GOAL_SUGGESTIONS.map((s) => (
@@ -396,10 +393,10 @@ export function DiagnosticIntake({
                     key={s}
                     type="button"
                     onClick={() => setGoal(s)}
-                    className={`min-h-[44px] px-3.5 py-1.5 rounded-full text-sm font-medium border transition-colors duration-[var(--duration-fast)] ${
+                    className={`min-h-[44px] px-4 py-2 rounded-full text-sm font-semibold transition-colors duration-[var(--duration-fast)] ${
                       goal === s
-                        ? "border-primary bg-primary-soft text-primary-soft-ink font-semibold"
-                        : "border-border bg-bg-subtle/60 text-text-secondary hover:bg-primary-soft hover:text-primary-soft-ink"
+                        ? "bg-teal text-white"
+                        : "bg-slate-soft text-text-secondary hover:bg-periwinkle-soft hover:text-text-primary"
                     }`}
                   >
                     {s}
@@ -429,10 +426,10 @@ export function DiagnosticIntake({
                     key={hrs}
                     type="button"
                     onClick={() => setHoursPerWeek(hrs)}
-                    className={`min-h-[64px] px-4 py-3 rounded-2xl border text-[18px] font-semibold tabular-nums transition-colors duration-[var(--duration-fast)] ${
+                    className={`min-h-[64px] px-4 py-3 rounded-2xl text-[18px] font-bold tabular-nums transition-colors duration-[var(--duration-fast)] ${
                       selected
-                        ? "border-primary bg-primary-soft text-primary-soft-ink"
-                        : "border-border bg-bg-surface text-text-primary hover:bg-bg-subtle/60"
+                        ? "bg-teal text-white"
+                        : "bg-slate-soft text-text-primary hover:bg-periwinkle-soft"
                     }`}
                   >
                     {hrs === 16 ? "16+ hrs" : `${hrs} hrs`}
@@ -465,19 +462,19 @@ export function DiagnosticIntake({
         )}
 
         {detailIndex >= 0 && (
-          <div className="pt-4 border-t border-border flex items-center justify-between gap-3">
+          <div className="pt-4 flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={handleBack}
               disabled={step === "name" && !onBack}
-              className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold border border-border bg-bg-surface text-text-secondary hover:bg-bg-subtle hover:text-text-primary inline-flex items-center gap-1.5"
+              className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-slate-soft text-text-secondary hover:bg-periwinkle-soft hover:text-text-primary inline-flex items-center gap-1.5"
             >
               <ArrowLeft className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               <span>Previous</span>
             </button>
 
             <div
-              className="flex items-center gap-0.5"
+              className="flex items-center gap-1"
               role="navigation"
               aria-label="Onboarding steps"
             >
@@ -490,15 +487,15 @@ export function DiagnosticIntake({
                     onClick={() => setStep(item.id)}
                     aria-label={`Go to ${item.label}`}
                     aria-current={active ? "step" : undefined}
-                    className="min-w-[28px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-bg-subtle/70"
+                    className="min-w-[28px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-periwinkle-soft"
                   >
                     <span
-                      className={`h-2.5 rounded-full transition-all duration-[var(--duration-base)] ease-[var(--ease-enter)] ${
+                      className={`h-2.5 rounded-full transition-all duration-[var(--duration-base)] ease-[var(--ease-out)] ${
                         active
-                          ? "w-6 bg-primary"
+                          ? "w-6 bg-teal"
                           : idx < detailIndex
-                            ? "w-2.5 bg-primary/45"
-                            : "w-2.5 bg-border-strong/60"
+                            ? "w-2.5 bg-aqua"
+                            : "w-2.5 bg-slate-soft"
                       }`}
                     />
                   </button>
@@ -509,7 +506,7 @@ export function DiagnosticIntake({
             <button
               type="button"
               onClick={handleNextDetail}
-              className="btn-primary-hover min-h-[44px] px-5 py-2 rounded-xl text-sm font-semibold bg-primary text-white hover:bg-primary-hover inline-flex items-center gap-1.5"
+              className="btn-primary-hover min-h-[44px] px-5 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center gap-1.5"
             >
               <span>
                 {detailIndex === DETAIL_STEPS.length - 1 ? "Skill check" : "Next"}
@@ -525,11 +522,12 @@ export function DiagnosticIntake({
               <div className="flex items-center justify-between gap-2">
                 <span
                   key={`lvl-${session.currentLevel}-${session.answers.length}`}
-                  className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold border bg-primary-soft border-primary/25 text-primary-soft-ink ${
-                    levelChanged ? "verify-pop" : ""
-                  }`}
+                  className={levelChanged ? "verify-pop inline-block" : "inline-block"}
                 >
-                  {LEVEL_LABELS[session.currentLevel]}
+                  <Indicator
+                    kind="level"
+                    label={LEVEL_LABELS[session.currentLevel]}
+                  />
                 </span>
               </div>
 
@@ -546,23 +544,21 @@ export function DiagnosticIntake({
                     key={opt}
                     type="button"
                     onClick={() => setSelectedOption(idx)}
-                    className={`w-full min-h-[56px] p-4 rounded-2xl border text-left text-base flex items-center justify-between gap-3 ${
+                    className={`w-full min-h-[56px] p-4 rounded-2xl text-left text-base flex items-center justify-between gap-3 transition-colors duration-[var(--duration-fast)] ${
                       selected
-                        ? "border-primary-bright bg-primary-soft/50 text-text-primary font-semibold"
-                        : "border-border bg-bg-surface text-text-primary hover:bg-bg-subtle/60"
+                        ? "bg-periwinkle text-text-primary font-semibold"
+                        : "bg-slate-soft text-text-primary hover:bg-periwinkle-soft"
                     }`}
                   >
                     <span>{opt}</span>
                     <span
                       aria-hidden="true"
-                      className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                        selected
-                          ? "border-primary-bright"
-                          : "border-border-strong"
+                      className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+                        selected ? "bg-teal" : "bg-bg-surface"
                       }`}
                     >
                       {selected && (
-                        <span className="w-3 h-3 rounded-full bg-primary-bright" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-white" />
                       )}
                     </span>
                   </button>
@@ -572,10 +568,10 @@ export function DiagnosticIntake({
               <button
                 type="button"
                 onClick={() => setSelectedOption(IDK_OPTION_INDEX)}
-                className={`w-full min-h-[52px] p-4 rounded-2xl border text-left text-base flex items-center justify-between gap-3 ${
+                className={`w-full min-h-[52px] p-4 rounded-2xl text-left text-base flex items-center justify-between gap-3 ${
                   selectedOption === IDK_OPTION_INDEX
-                    ? "border-primary bg-primary-soft text-text-primary font-semibold"
-                    : "border-dashed border-border bg-bg-subtle/40 text-text-secondary hover:bg-bg-subtle"
+                    ? "bg-aqua-soft text-text-primary font-semibold"
+                    : "bg-periwinkle-soft text-text-secondary hover:bg-periwinkle"
                 }`}
               >
                 <span className="inline-flex items-center gap-2">
@@ -583,7 +579,7 @@ export function DiagnosticIntake({
                   <span>I don&apos;t know</span>
                 </span>
                 {selectedOption === IDK_OPTION_INDEX && (
-                  <span className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center shrink-0">
+                  <span className="w-6 h-6 rounded-full bg-teal text-white flex items-center justify-center shrink-0">
                     <Check className="w-4 h-4" aria-hidden="true" />
                   </span>
                 )}
@@ -594,7 +590,7 @@ export function DiagnosticIntake({
               type="button"
               disabled={selectedOption === null}
               onClick={handleNextQuestion}
-              className="btn-primary-hover w-full min-h-[48px] px-6 py-3 rounded-xl text-[17px] font-semibold bg-primary text-white hover:bg-primary-hover inline-flex items-center justify-center gap-2"
+              className="btn-primary-hover w-full min-h-[52px] px-6 py-3 rounded-2xl text-[17px] font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2"
             >
               <span>Continue</span>
               <ArrowRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
@@ -605,8 +601,8 @@ export function DiagnosticIntake({
         {step === "result" && session && (
           <>
             <div className="space-y-3 text-center py-2 verify-pop">
-              <div className="inline-flex items-center px-3.5 py-1 rounded-full bg-primary-soft border border-primary/25 text-primary-soft-ink text-sm font-semibold">
-                <span>{LEVEL_LABELS[finalLevel]}</span>
+              <div className="flex justify-center">
+                <Indicator kind="level" label={LEVEL_LABELS[finalLevel]} />
               </div>
 
               <h1 className="text-[length:var(--text-h1)] font-bold text-text-primary leading-snug">
@@ -623,7 +619,7 @@ export function DiagnosticIntake({
             {error && (
               <div
                 role="alert"
-                className="rounded-xl border border-error-border bg-error-bg p-4 flex items-start gap-3 text-sm text-error-ink"
+                className="rounded-2xl bg-urgent-bg p-4 flex items-start gap-3 text-sm text-urgent-ink"
               >
                 <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
                 <p>{error}</p>
@@ -633,7 +629,7 @@ export function DiagnosticIntake({
             <button
               type="button"
               onClick={() => void submitOnboarding()}
-              className="btn-primary-hover w-full min-h-[48px] px-6 py-3 rounded-xl text-base font-semibold bg-primary text-white hover:bg-primary-hover inline-flex items-center justify-center gap-2"
+              className="btn-primary-hover w-full min-h-[52px] px-6 py-3 rounded-2xl text-base font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2"
             >
               <span>Build my week</span>
               <ArrowRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
