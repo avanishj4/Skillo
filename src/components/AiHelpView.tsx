@@ -18,13 +18,12 @@ import { STREAM_META } from "@data/questions";
 import { Badge } from "@/components/ui/badge";
 import { AppModal } from "@/components/ui/modal";
 import { useCompass } from "@/components/CompassProvider";
-import type { StudentAiContext } from "@/app/api/ai-help/route";
+import { selectStudentAiContext, type StudentAiContext } from "@/lib/selectors";
 import {
   MOTION_EASE_ENTER,
   MOTION_EASE_EXIT,
   prefersReducedMotion,
 } from "@/lib/motion";
-import { getTasksForDate, toLocalDateKey } from "@/lib/schedule";
 import type { StudentProfile, WeeklySprint } from "@/lib/types";
 
 interface ChatMessage {
@@ -81,7 +80,12 @@ export function AiHelpView({
   profile: StudentProfile;
   sprint: WeeklySprint;
 }) {
-  const { progressSummary, streakStats, savedOpportunities } = useCompass();
+  const {
+    logs,
+    savedOpportunities,
+    completedDates,
+    scheduledDates,
+  } = useCompass();
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -113,49 +117,18 @@ export function AiHelpView({
   const firstName = profile.name.trim().split(" ")[0] || "there";
   const greeting = `${getGreetingPrefix()}, ${firstName}!`;
 
-  const studentContext: StudentAiContext = useMemo(() => {
-    const todayTasks = getTasksForDate(sprint, toLocalDateKey()).map((e) => ({
-      text: e.item.text,
-      done: e.item.done,
-      section: e.sectionLabel,
-    }));
-    const streamLabel =
-      STREAM_META[profile.stream ?? "not-sure"]?.label ?? profile.targetRole;
-
-    return {
-      name: profile.name,
-      stream: streamLabel,
-      level: profile.level ?? 1,
-      goal: profile.goal || profile.targetRole,
-      hoursPerWeek: profile.hoursPerWeek ?? profile.weeklyHours,
-      weekNumber: sprint.weekNumber,
-      focusTheme: sprint.focusTheme,
-      learnTask: sprint.skillTask.title,
-      projectTitle: sprint.projectMilestone.title,
-      projectDeliverable: sprint.projectMilestone.deliverable,
-      todayTasks,
-      progress: {
-        overallPct: progressSummary.overall.pct,
-        learningPct: progressSummary.learning.pct,
-        projectsPct: progressSummary.projects.pct,
-        internshipsPct: progressSummary.internships.pct,
-        hackathonsPct: progressSummary.hackathons.pct,
-      },
-      currentStreak: streakStats.currentStreak,
-      matchedOpportunity: {
-        title: sprint.matchedOpportunity.title,
-        platform: sprint.matchedOpportunity.platform,
-        deadline: sprint.matchedOpportunity.deadline,
-      },
-      savedOpportunitiesCount: savedOpportunities.length,
-    };
-  }, [
-    profile,
-    progressSummary,
-    savedOpportunities.length,
-    sprint,
-    streakStats.currentStreak,
-  ]);
+  const studentContext: StudentAiContext = useMemo(
+    () =>
+      selectStudentAiContext({
+        profile,
+        sprint,
+        logs,
+        savedOpportunities,
+        completedDates,
+        scheduledDates,
+      }),
+    [profile, sprint, logs, savedOpportunities, completedDates, scheduledDates]
+  );
 
   function handleScroll() {
     const el = scrollContainerRef.current;

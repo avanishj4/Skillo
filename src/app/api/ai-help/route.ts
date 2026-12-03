@@ -1,31 +1,10 @@
 import { NextResponse } from "next/server";
 import { GoogleGenAI, Type, type Schema } from "@google/genai";
+import type { StudentAiContext } from "@/lib/selectors";
+
+export type { StudentAiContext };
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-
-export interface StudentAiContext {
-  name: string;
-  stream: string;
-  level: number;
-  goal: string;
-  hoursPerWeek: number;
-  weekNumber: number;
-  focusTheme: string;
-  learnTask: string;
-  projectTitle: string;
-  projectDeliverable: string;
-  todayTasks: Array<{ text: string; done: boolean; section: string }>;
-  progress: {
-    overallPct: number;
-    learningPct: number;
-    projectsPct: number;
-    internshipsPct: number;
-    hackathonsPct: number;
-  };
-  currentStreak: number;
-  matchedOpportunity: { title: string; platform: string; deadline: string };
-  savedOpportunitiesCount: number;
-}
 
 const PRESET_SCHEMA: Schema = {
   type: Type.OBJECT,
@@ -78,10 +57,17 @@ function buildFallbackPreset(
   const lower = prompt.toLowerCase();
 
   if (lower.includes("today")) {
+    const taskSummary =
+      pendingToday.length === 1
+        ? `Start with this task: "${pendingToday[0].text}".`
+        : `You have ${pendingToday.length} remaining tasks for today: ${pendingToday
+            .map((t) => `"${t.text}"`)
+            .join(", ")}.`;
+
     return {
       shortAnswer:
         pendingToday.length > 0
-          ? `Focus on finishing your ${pendingToday.length} remaining task${pendingToday.length === 1 ? "" : "s"} for today: "${pendingToday[0].text}".`
+          ? taskSummary
           : `You have finished all of today's scheduled tasks for Week ${ctx.weekNumber}. Use extra time on "${ctx.projectTitle}".`,
       steps:
         pendingToday.length > 0
@@ -92,7 +78,7 @@ function buildFallbackPreset(
             ],
       whatToDoNext:
         pendingToday.length > 0
-          ? `Open Today's tasks on This week and check off "${pendingToday[0].text}".`
+          ? `Open Today's tasks on This week and start with "${pendingToday[0].text}".`
           : `Open This week's tasks to preview tomorrow's step or run a 5-minute practice quiz.`,
     };
   }
@@ -145,7 +131,13 @@ function buildFallbackChatText(prompt: string, ctx: StudentAiContext): string {
 
   const pendingToday = ctx.todayTasks.filter((t) => !t.done);
   if (pendingToday.length > 0) {
-    return `Based on your Week ${ctx.weekNumber} plan (${ctx.focusTheme}), start with today's next task: "${pendingToday[0].text}". Once today's ${pendingToday.length} remaining item(s) are done, move toward "${ctx.projectTitle}" and verify your repo in Show your work.`;
+    const taskList =
+      pendingToday.length === 1
+        ? `Start with this task: "${pendingToday[0].text}".`
+        : `You have ${pendingToday.length} remaining tasks for today: ${pendingToday
+            .map((t) => `"${t.text}"`)
+            .join(", ")}.`;
+    return `Based on your Week ${ctx.weekNumber} plan (${ctx.focusTheme}), ${taskList} Once today's tasks are done, move toward "${ctx.projectTitle}" and verify your repo in Show your work.`;
   }
 
   return `You are all caught up on today's tasks for Week ${ctx.weekNumber} (${ctx.progress.overallPct}% overall for Level ${ctx.level}). Your best next move is advancing "${ctx.projectTitle}" or preparing for ${ctx.matchedOpportunity.title} on ${ctx.matchedOpportunity.platform}.`;

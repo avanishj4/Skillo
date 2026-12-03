@@ -32,10 +32,11 @@ import {
   saveStreakHistory,
 } from "@/lib/storage";
 import { appendQuizAttempt } from "@/lib/quiz-history";
+import { type ProgressSummary } from "@/lib/progress-config";
 import {
-  computeProgressSummary,
-  type ProgressSummary,
-} from "@/lib/progress-config";
+  selectWorkspaceSummary,
+  type TodaySummary,
+} from "@/lib/selectors";
 import {
   ensureSprintDailySchedule,
   getAllScheduledDates,
@@ -43,7 +44,6 @@ import {
   toLocalDateKey,
 } from "@/lib/schedule";
 import {
-  computeStreakStats,
   normalizeDateKeys,
   syncTodayCompletion,
   type StreakStats,
@@ -84,6 +84,10 @@ interface CompassContextValue {
   profileNeedsPlanUpdate: boolean;
   setProfileNeedsPlanUpdate: (v: boolean) => void;
   streakStats: StreakStats;
+  todaySummary: TodaySummary;
+  weeklyHours: number;
+  completedDates: string[];
+  scheduledDates: string[];
   streakCelebrationVisible: boolean;
   dismissStreakCelebration: () => void;
   savedOpportunities: SavedOpportunityEntry[];
@@ -203,25 +207,23 @@ export function CompassProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const todayKey = toLocalDateKey();
-  const streakStats = useMemo(
+  const workspaceSummary = useMemo(
     () =>
-      computeStreakStats({
-        completedDates,
-        scheduledDates,
-        todayKey,
-      }),
-    [completedDates, scheduledDates, todayKey]
-  );
-  const progressSummary = useMemo(
-    () =>
-      computeProgressSummary({
+      selectWorkspaceSummary({
         profile,
         sprint,
         logs,
         savedOpportunities,
+        completedDates,
+        scheduledDates,
+        todayKey,
       }),
-    [profile, sprint, logs, savedOpportunities]
+    [profile, sprint, logs, savedOpportunities, completedDates, scheduledDates, todayKey]
   );
+  const streakStats = workspaceSummary.streak;
+  const progressSummary = workspaceSummary.progress;
+  const todaySummary = workspaceSummary.today;
+  const weeklyHours = workspaceSummary.weeklyHours;
 
   const syncStreakForSprint = useCallback(
     (
@@ -849,6 +851,10 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       profileNeedsPlanUpdate,
       setProfileNeedsPlanUpdate,
       streakStats,
+      todaySummary,
+      weeklyHours,
+      completedDates,
+      scheduledDates,
       streakCelebrationVisible,
       dismissStreakCelebration,
       savedOpportunities,
@@ -891,6 +897,10 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       verifyTarget,
       profileNeedsPlanUpdate,
       streakStats,
+      todaySummary,
+      weeklyHours,
+      completedDates,
+      scheduledDates,
       streakCelebrationVisible,
       dismissStreakCelebration,
       savedOpportunities,

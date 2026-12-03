@@ -30,7 +30,8 @@ const TeammatePitchModal = dynamic(
   () => import("@/components/TeammatePitchModal").then((m) => m.TeammatePitchModal),
   { ssr: false }
 );
-import { getNextTaskTarget, getTasksForDate, toLocalDateKey } from "@/lib/schedule";
+import { toLocalDateKey } from "@/lib/schedule";
+import { selectTodaySummary } from "@/lib/selectors";
 import type {
   QuizAttempt,
   StudentProfile,
@@ -165,19 +166,19 @@ export function MissionControl({
     () => (lighterOpen ? previewLighterPlan(sprint, todayKey) : null),
     [lighterOpen, sprint, todayKey]
   );
-  const todayEntries = useMemo(
-    () => getTasksForDate(sprint, todayKey),
+  const todaySummary = useMemo(
+    () => selectTodaySummary(sprint, todayKey),
     [sprint, todayKey]
   );
+  const todayEntries = todaySummary.tasks;
 
   const learnChecklist = sprint.skillTask.checklist ?? [];
   const projChecklist = sprint.projectMilestone.checklist ?? [];
   const hackChecklist = sprint.matchedOpportunity.checklist ?? [];
 
-  const todayDoneCount = todayEntries.filter((e) => e.item.done).length;
-  const todayTotalCount = todayEntries.length;
-  const todayRatio =
-    todayTotalCount > 0 ? todayDoneCount / todayTotalCount : 1;
+  const todayDoneCount = todaySummary.completedCount;
+  const todayTotalCount = todaySummary.totalCount;
+  const todayRatio = todaySummary.ratio;
 
   const weekChecklistAll: DetailChecklistRow[] = useMemo(
     () => [
@@ -220,15 +221,9 @@ export function MissionControl({
     (projectVerified || projChecklistDone ? 1 : 0) +
     (hackDone ? 1 : 0);
 
-  const todayMinutes = todayEntries.reduce(
-    (sum, entry) => sum + (entry.item.estMinutes ?? 20),
-    0
-  );
-  const firstUnfinishedToday = todayEntries.find((e) => !e.item.done);
-  const nextTaskTarget = useMemo(
-    () => getNextTaskTarget(sprint, todayKey),
-    [sprint, todayKey]
-  );
+  const todayMinutes = todaySummary.totalMinutes;
+  const firstUnfinishedToday = todaySummary.firstUnfinished;
+  const nextTaskTarget = todaySummary.nextTaskTarget;
 
   const deckCards: DeckCard[] = useMemo(
     () => [
@@ -239,9 +234,13 @@ export function MissionControl({
           todayTotalCount > 0
             ? `${todayDoneCount} of ${todayTotalCount} done · ~${todayMinutes}m`
             : "All caught up today",
-        blurb:
-          todayEntries[0]?.item.text ||
-          "Review this week's roadmap or try a 5-minute practice round.",
+        blurb: firstUnfinishedToday
+          ? todaySummary.remainingCount > 1
+            ? `${firstUnfinishedToday.item.text} (+${todaySummary.remainingCount - 1} more)`
+            : firstUnfinishedToday.item.text
+          : todayTotalCount > 0
+            ? `All ${todayTotalCount} tasks for today are done.`
+            : "Review this week's roadmap or try a 5-minute practice round.",
         tint: "var(--color-periwinkle)",
         ink: "var(--color-text-primary)",
         quickAction:

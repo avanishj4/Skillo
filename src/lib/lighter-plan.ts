@@ -1,9 +1,9 @@
 import {
   addDaysToLocalKey,
-  getTasksForDate,
   toLocalDateKey,
   type ScheduledTaskEntry,
 } from "@/lib/schedule";
+import { selectTodaySummary } from "@/lib/selectors";
 import type { PlanChecklistItem, WeeklySprint } from "@/lib/types";
 
 export interface LighterPlanPreview {
@@ -45,12 +45,9 @@ export function previewLighterPlan(
   sprint: WeeklySprint,
   todayKey: string = toLocalDateKey()
 ): LighterPlanPreview {
-  const todayTasks = getTasksForDate(sprint, todayKey);
-  const unfinishedToday = todayTasks.filter((t) => !t.item.done);
-  const beforeMinutes = unfinishedToday.reduce(
-    (sum, t) => sum + (t.item.estMinutes ?? 20),
-    0
-  );
+  const todaySummary = selectTodaySummary(sprint, todayKey);
+  const unfinishedToday = todaySummary.remainingTasks;
+  const beforeMinutes = todaySummary.remainingMinutes;
 
   if (unfinishedToday.length === 0) {
     return {
@@ -143,13 +140,7 @@ export function previewLighterPlan(
     },
   };
 
-  const afterUnfinished = getTasksForDate(nextSprint, todayKey).filter(
-    (t) => !t.item.done
-  );
-  const afterMinutes = afterUnfinished.reduce(
-    (sum, t) => sum + (t.item.estMinutes ?? 20),
-    0
-  );
+  const afterMinutes = selectTodaySummary(nextSprint, todayKey).remainingMinutes;
 
   return {
     canLighten: true,
