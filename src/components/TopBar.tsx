@@ -3,15 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { AnimatePresence } from "motion/react";
 import { Bookmark, MoreHorizontal, RotateCcw } from "lucide-react";
-import { ModalPortal } from "@/components/ModalPortal";
+import { AppModal } from "@/components/ui/modal";
 import { useCompass } from "@/components/CompassProvider";
 
 export const NAV_ROUTES = [
   { href: "/", label: "This week" },
   { href: "/progress", label: "My progress" },
   { href: "/opportunities", label: "Opportunities" },
-  { href: "/ai-help", label: "AI Help" },
+  { href: "/ask-skillo", label: "Ask Skillo" },
 ] as const;
 
 export function TopBar() {
@@ -206,31 +207,19 @@ export function TopBar() {
         </div>
       </header>
 
-      {confirmOpen && (
-        <ModalPortal>
-          <div
-            className="fixed inset-0 z-50 bg-[var(--color-backdrop)] flex items-center justify-center p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="reset-confirm-title"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setConfirmOpen(false);
-            }}
-          >
-            <div className="w-full max-w-sm rounded-2xl bg-bg-surface shadow-[var(--shadow-overlay)] p-6 space-y-4 modal-enter">
-              <div className="space-y-1.5">
-                <h2 id="reset-confirm-title" className="text-lg font-bold text-text-primary">
-                  Start over?
-                </h2>
-                <p className="text-[17px] text-text-secondary">
-                  This clears your current plan and progress from this browser.
-                </p>
-              </div>
-              <div className="flex items-center justify-end gap-2">
+      <AnimatePresence>
+        {confirmOpen && (
+          <AppModal
+            title="Start over?"
+            headerTone="slate-soft"
+            size="sm"
+            onClose={() => setConfirmOpen(false)}
+            footer={
+              <>
                 <button
                   type="button"
                   onClick={() => setConfirmOpen(false)}
-                  className="min-h-[44px] px-4 rounded-xl text-sm font-semibold bg-slate-soft text-text-primary hover:bg-periwinkle-soft"
+                  className="min-h-[44px] px-4 rounded-xl text-sm font-semibold bg-bg-surface text-text-primary hover:bg-periwinkle"
                 >
                   Keep plan
                 </button>
@@ -245,11 +234,15 @@ export function TopBar() {
                 >
                   Start over
                 </button>
-              </div>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
+              </>
+            }
+          >
+            <p className="text-[17px] text-text-secondary">
+              This clears your current plan and progress from this browser.
+            </p>
+          </AppModal>
+        )}
+      </AnimatePresence>
     </>
   );
 }

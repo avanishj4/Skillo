@@ -1,6 +1,13 @@
+import {
+  createEmptyQuizHistoryStore,
+  parseQuizHistoryStore,
+  serializeQuizHistoryStore,
+} from "@/lib/quiz-history";
 import type {
   CompassState,
   MatchedOpportunity,
+  QuizAttempt,
+  QuizHistoryStore,
   SavedOpportunityEntry,
   SkillRadar,
   StudentProfile,
@@ -22,6 +29,7 @@ const KEYS = {
   scheduledDates: "skillo_scheduled_dates",
   savedOpportunities: "skillo_saved_opportunities",
   customOpportunities: "skillo_custom_opportunities",
+  quizHistory: "skillo_quiz_history_v1",
 } as const;
 
 function getDefaultStorage(): StorageAdapter | null {
@@ -87,6 +95,23 @@ export function resetCompassState(
   storage.removeItem(KEYS.scheduledDates);
   storage.removeItem(KEYS.savedOpportunities);
   storage.removeItem(KEYS.customOpportunities);
+  storage.removeItem(KEYS.quizHistory);
+}
+
+export function loadQuizHistory(
+  storage: StorageAdapter | null = getDefaultStorage()
+): QuizHistoryStore {
+  if (!storage) return createEmptyQuizHistoryStore();
+  return parseQuizHistoryStore(storage.getItem(KEYS.quizHistory));
+}
+
+export function saveQuizHistory(
+  attempts: readonly QuizAttempt[],
+  storage: StorageAdapter | null = getDefaultStorage()
+): void {
+  if (!storage) return;
+  const store = serializeQuizHistoryStore(attempts);
+  storage.setItem(KEYS.quizHistory, JSON.stringify(store));
 }
 
 export function loadStreakHistory(

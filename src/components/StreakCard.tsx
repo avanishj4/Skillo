@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { Indicator } from "@/components/ui/indicator";
 
 interface StreakCardProps {
@@ -8,7 +9,7 @@ interface StreakCardProps {
   todayComplete: boolean;
 }
 
-export function StreakCard({
+export const StreakCard = memo(function StreakCard({
   currentStreak,
   bestStreak,
   todayComplete,
@@ -51,4 +52,4 @@ export function StreakCard({
       </p>
     </section>
   );
-}
+});

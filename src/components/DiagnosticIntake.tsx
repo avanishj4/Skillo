@@ -12,6 +12,7 @@ import {
 import { LEVEL_LABELS, STREAM_META } from "@data/questions";
 import { FocusTopicSelector } from "@/components/FocusTopicSelector";
 import { Indicator } from "@/components/ui/indicator";
+import { WeeklyHoursSlider } from "@/components/ui/weekly-hours-slider";
 import {
   createSkillCheckSession,
   IDK_OPTION_INDEX,
@@ -235,7 +236,11 @@ export function DiagnosticIntake({
   }
 
   return (
-    <div className="max-w-[660px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">
+    <div
+      className={`max-w-[660px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6 ${
+        step === "focus-topic" ? "pb-28 sm:pb-28" : ""
+      }`}
+    >
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <button
@@ -301,7 +306,7 @@ export function DiagnosticIntake({
                   }
                 }}
                 placeholder="e.g. Aarav"
-                className="w-full min-h-[52px] px-4 py-3 rounded-xl bg-slate-soft text-[17px] text-text-primary placeholder:text-text-muted focus:bg-periwinkle-soft focus:outline-none"
+                className="w-full min-h-[52px] px-4 py-3 rounded-xl bg-slate-soft text-[17px] text-text-primary placeholder:text-text-muted focus:bg-periwinkle-soft"
               />
             </label>
           </>
@@ -385,7 +390,7 @@ export function DiagnosticIntake({
                   }
                 }}
                 placeholder="e.g. Build my first real project"
-                className="w-full min-h-[52px] px-4 py-3 rounded-xl bg-slate-soft text-[17px] text-text-primary placeholder:text-text-muted focus:bg-periwinkle-soft focus:outline-none"
+                className="w-full min-h-[52px] px-4 py-3 rounded-xl bg-slate-soft text-[17px] text-text-primary placeholder:text-text-muted focus:bg-periwinkle-soft"
               />
               <div className="flex flex-wrap gap-2 pt-1">
                 {GOAL_SUGGESTIONS.map((s) => (
@@ -418,32 +423,42 @@ export function DiagnosticIntake({
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              {HOUR_OPTIONS.map((hrs) => {
-                const selected = hoursPerWeek === hrs;
-                return (
-                  <button
-                    key={hrs}
-                    type="button"
-                    onClick={() => setHoursPerWeek(hrs)}
-                    className={`min-h-[64px] px-4 py-3 rounded-2xl text-[18px] font-bold tabular-nums transition-colors duration-[var(--duration-fast)] ${
-                      selected
-                        ? "bg-teal text-white"
-                        : "bg-slate-soft text-text-primary hover:bg-periwinkle-soft"
-                    }`}
-                  >
-                    {hrs === 16 ? "16+ hrs" : `${hrs} hrs`}
-                  </button>
-                );
-              })}
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {HOUR_OPTIONS.map((hrs) => {
+                  const selected = hoursPerWeek === hrs;
+                  return (
+                    <button
+                      key={hrs}
+                      type="button"
+                      onClick={() => setHoursPerWeek(hrs)}
+                      className={`min-h-[56px] px-4 py-3 rounded-2xl text-[17px] font-bold tabular-nums transition-colors duration-[var(--duration-fast)] ${
+                        selected
+                          ? "bg-teal text-white"
+                          : "bg-slate-soft text-text-primary hover:bg-periwinkle-soft"
+                      }`}
+                    >
+                      {hrs === 16 ? "16+ hrs" : `${hrs} hrs`}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="rounded-2xl bg-slate-soft p-5">
+                <WeeklyHoursSlider
+                  value={hoursPerWeek}
+                  onChange={setHoursPerWeek}
+                  label="Or fine-tune weekly hours"
+                />
+              </div>
             </div>
           </>
         )}
 
         {step === "focus-topic" && (
           <>
-            <div className="space-y-1.5">
-              <h1 className="text-[length:var(--text-h1)] font-bold text-text-primary leading-[1.15] tracking-[-0.02em]">
+            <div className="space-y-2">
+              <h1 className="text-[length:var(--text-h1)] font-bold text-text-primary leading-[1.12] tracking-[-0.02em]">
                 What do you want to learn?
               </h1>
               <p className="text-[17px] text-text-secondary">
@@ -455,13 +470,14 @@ export function DiagnosticIntake({
               stream={stream}
               value={focusTopic}
               onChange={setFocusTopic}
-              label="Focus topic"
+              label="Topics to learn"
               inputId="onboarding-focus-topic"
+              hideHeader
             />
           </>
         )}
 
-        {detailIndex >= 0 && (
+        {detailIndex >= 0 && step !== "focus-topic" && (
           <div className="pt-4 flex items-center justify-between gap-3">
             <button
               type="button"
@@ -490,7 +506,7 @@ export function DiagnosticIntake({
                     className="min-w-[28px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-periwinkle-soft"
                   >
                     <span
-                      className={`h-2.5 rounded-full transition-all duration-[var(--duration-base)] ease-[var(--ease-out)] ${
+                      className={`h-2.5 rounded-full transition-colors duration-[var(--duration-base)] ${
                         active
                           ? "w-6 bg-teal"
                           : idx < detailIndex
@@ -508,9 +524,7 @@ export function DiagnosticIntake({
               onClick={handleNextDetail}
               className="btn-primary-hover min-h-[44px] px-5 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center gap-1.5"
             >
-              <span>
-                {detailIndex === DETAIL_STEPS.length - 1 ? "Skill check" : "Next"}
-              </span>
+              <span>Next</span>
               <ArrowRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>
@@ -637,6 +651,30 @@ export function DiagnosticIntake({
           </>
         )}
       </div>
+
+      {step === "focus-topic" && (
+        <div className="fixed bottom-0 inset-x-0 z-30 bg-bg-surface shadow-[0_-4px_18px_-6px_rgba(13,38,34,0.08)] px-4 sm:px-6 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
+          <div className="max-w-[660px] mx-auto flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={handleBack}
+              className="min-h-[48px] px-5 py-2.5 rounded-xl text-[16px] font-semibold bg-slate-soft text-text-primary hover:bg-periwinkle-soft inline-flex items-center gap-2"
+            >
+              <ArrowLeft className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Back</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleNextDetail}
+              className="btn-primary-hover min-h-[48px] px-7 py-2.5 rounded-xl text-[16px] font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center gap-2"
+            >
+              <span>Finish</span>
+              <ArrowRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

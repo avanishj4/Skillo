@@ -1,20 +1,29 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   AlertCircle,
   ArrowUp,
+  Camera,
+  Keyboard,
   Loader2,
+  Mic,
+  MicOff,
   Plus,
   RotateCcw,
   X,
 } from "lucide-react";
 import { STREAM_META } from "@data/questions";
-import { ModalPortal } from "@/components/ModalPortal";
 import { Badge } from "@/components/ui/badge";
+import { AppModal } from "@/components/ui/modal";
 import { useCompass } from "@/components/CompassProvider";
 import type { StudentAiContext } from "@/app/api/ai-help/route";
+import {
+  MOTION_EASE_ENTER,
+  MOTION_EASE_EXIT,
+  prefersReducedMotion,
+} from "@/lib/motion";
 import { getTasksForDate, toLocalDateKey } from "@/lib/schedule";
 import type { StudentProfile, WeeklySprint } from "@/lib/types";
 
@@ -22,6 +31,7 @@ interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
+  imagePreviewUrl?: string;
   error?: boolean;
 }
 
@@ -30,6 +40,24 @@ interface PresetStructuredAnswer {
   shortAnswer: string;
   steps: string[];
   whatToDoNext: string;
+}
+
+interface AttachedPhoto {
+  name: string;
+  previewUrl: string;
+  base64: string;
+  mimeType: string;
+}
+
+interface SpeechRecognitionInstance {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
 }
 
 const PRESET_QUESTIONS = [
@@ -58,7 +86,16 @@ export function AiHelpView({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
-  const [quickMenuOpen, setQuickMenuOpen] = useState(false);
+  const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+
+  // Photo attachment state
+  const [attachedPhoto, setAttachedPhoto] = useState<AttachedPhoto | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Voice input state
+  const [isListening, setIsListening] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
 
   // Preset chip Detail Window state
   const [presetLoadingQuestion, setPresetLoadingQuestion] = useState<
@@ -71,7 +108,7 @@ export function AiHelpView({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const isNearBottomRef = useRef(true);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const detailCloseRef = useRef<HTMLButtonElement | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
 
   const firstName = profile.name.trim().split(" ")[0] || "there";
   const greeting = `${getGreetingPrefix()}, ${firstName}!`;
@@ -133,24 +170,135 @@ export function AiHelpView({
     el.scrollTop = el.scrollHeight;
   }, [messages]);
 
+  // Close + menu on click outside or Escape
   useEffect(() => {
-    if (!presetAnswer && !presetLoadingQuestion) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setPresetAnswer(null);
-        setPresetLoadingQuestion(null);
-        setPresetError(null);
+    if (!plusMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(e.target as Node)
+      ) {
+        setPlusMenuOpen(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setPlusMenuOpen(false);
+      }
+    };
+    window.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [presetAnswer, presetLoadingQuestion]);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [plusMenuOpen]);
 
+  // Stop active voice recognition on unmount
   useEffect(() => {
-    if (presetAnswer) {
-      detailCloseRef.current?.focus();
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+    };
+  }, []);
+
+  function handlePhotoSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setVoiceNotice(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      const commaIdx = result.indexOf(",");
+      const base64 = commaIdx >= 0 ? result.slice(commaIdx + 1) : result;
+      setAttachedPhoto({
+        name: file.name,
+        previewUrl: result,
+        base64,
+        mimeType: file.type || "image/png",
+      });
+      setPlusMenuOpen(false);
+      textareaRef.current?.focus();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleVoiceAction() {
+    setPlusMenuOpen(false);
+    setVoiceNotice(null);
+
+    if (isListening && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      setIsListening(false);
+      return;
     }
-  }, [presetAnswer]);
+
+    const win = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecognitionInstance;
+      webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+
+    if (!SpeechRec) {
+      setVoiceNotice(
+        "Voice input is not supported in this browser. Type your question instead."
+      );
+      textareaRef.current?.focus();
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRec();
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.lang = "en-US";
+
+      const baseInput = input.trim();
+
+      recognition.onresult = (event) => {
+        let transcript = "";
+        for (let i = 0; i < event.results.length; i++) {
+          transcript += event.results[i][0]?.transcript ?? "";
+        }
+        const combined = baseInput
+          ? `${baseInput} ${transcript.trim()}`.trim()
+          : transcript.trim();
+        setInput(combined);
+      };
+
+      recognition.onerror = () => {
+        setIsListening(false);
+        setVoiceNotice("Could not capture audio. Check mic permissions or type below.");
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+        textareaRef.current?.focus();
+      };
+
+      recognitionRef.current = recognition;
+      setIsListening(true);
+      recognition.start();
+    } catch {
+      setIsListening(false);
+      setVoiceNotice("Voice input could not start. Type your question instead.");
+    }
+  }
+
+  function handleTypeAction() {
+    setPlusMenuOpen(false);
+    setVoiceNotice(null);
+    textareaRef.current?.focus();
+  }
 
   async function handlePresetClick(question: string) {
     setPresetError(null);
@@ -187,13 +335,16 @@ export function AiHelpView({
   }
 
   async function sendChatMessage(overridePrompt?: string) {
-    const text = (overridePrompt ?? input).trim();
-    if (!text || isStreaming) return;
+    const rawText = (overridePrompt ?? input).trim();
+    const photo = attachedPhoto;
+    if ((!rawText && !photo) || isStreaming) return;
 
+    const text = rawText || "Help me understand this image.";
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
       role: "user",
       content: text,
+      imagePreviewUrl: photo?.previewUrl,
     };
     const assistantId = `a-${Date.now() + 1}`;
     const nextHistory = [...messages, userMsg];
@@ -204,7 +355,9 @@ export function AiHelpView({
       { id: assistantId, role: "assistant", content: "" },
     ]);
     if (!overridePrompt) setInput("");
-    setQuickMenuOpen(false);
+    setAttachedPhoto(null);
+    setPlusMenuOpen(false);
+    setVoiceNotice(null);
     setIsStreaming(true);
 
     try {
@@ -218,6 +371,8 @@ export function AiHelpView({
             content: m.content,
           })),
           context: studentContext,
+          imageBase64: photo?.base64,
+          imageMimeType: photo?.mimeType,
         }),
       });
 
@@ -227,7 +382,7 @@ export function AiHelpView({
             m.id === assistantId
               ? {
                   ...m,
-                  content: "Could not reach AI Help right now. Please try again.",
+                  content: "Could not reach Ask Skillo right now. Please try again.",
                   error: true,
                 }
               : m
@@ -286,19 +441,49 @@ export function AiHelpView({
     if (isStreaming) return;
     setMessages([]);
     setInput("");
-    setQuickMenuOpen(false);
+    setAttachedPhoto(null);
+    setPlusMenuOpen(false);
+    setVoiceNotice(null);
     setPresetAnswer(null);
     setPresetError(null);
   }
 
+  const reduced = prefersReducedMotion();
+
+  const plusActions = [
+    {
+      id: "photo",
+      label: "Photo",
+      icon: Camera,
+      bg: "bg-periwinkle-soft hover:bg-periwinkle text-text-primary",
+      onClick: () => photoInputRef.current?.click(),
+    },
+    {
+      id: "voice",
+      label: isListening ? "Stop" : "Voice",
+      icon: isListening ? MicOff : Mic,
+      bg: isListening
+        ? "bg-aqua text-text-primary"
+        : "bg-teal-soft hover:bg-periwinkle text-text-primary",
+      onClick: handleVoiceAction,
+    },
+    {
+      id: "type",
+      label: "Type",
+      icon: Keyboard,
+      bg: "bg-aqua-soft hover:bg-aqua text-text-primary",
+      onClick: handleTypeAction,
+    },
+  ] as const;
+
   return (
-    <MotionConfig reducedMotion="user">
+    <>
       <div className="max-w-[820px] mx-auto w-full flex flex-col h-[calc(100dvh-12rem)] min-h-[460px] lg:h-[calc(100dvh-9rem)] rounded-3xl bg-bg-surface overflow-hidden">
         {/* Top Header */}
         <header className="px-6 py-4 bg-periwinkle-soft flex items-center justify-between gap-4 shrink-0">
           <div className="min-w-0">
             <h1 className="text-lg font-bold text-text-primary leading-tight">
-              AI Help
+              Ask Skillo
             </h1>
             <p className="text-xs sm:text-sm text-text-secondary">
               Week {sprint.weekNumber} study &amp; career guide
@@ -329,7 +514,7 @@ export function AiHelpView({
                   {greeting}
                 </h2>
                 <p className="text-[16px] sm:text-[17px] text-text-secondary leading-relaxed">
-                  What are we working on today? Pick a quick question or write your own.
+                  Ask Skillo about today&apos;s tasks, your roadmap, or internship prep.
                 </p>
               </div>
 
@@ -374,7 +559,7 @@ export function AiHelpView({
                     className={`flex ${isUser ? "justify-end" : "justify-start"}`}
                   >
                     <div
-                      className={`max-w-[85%] sm:max-w-[78%] rounded-2xl px-4 py-3 text-[16px] leading-relaxed whitespace-pre-wrap break-words ${
+                      className={`max-w-[85%] sm:max-w-[78%] rounded-2xl px-4 py-3 text-[16px] leading-relaxed whitespace-pre-wrap break-words space-y-2 ${
                         isUser
                           ? "bg-teal text-white"
                           : msg.error
@@ -382,7 +567,16 @@ export function AiHelpView({
                             : "bg-periwinkle-soft text-text-primary"
                       }`}
                     >
-                      {msg.content || (
+                      {msg.imagePreviewUrl && (
+                        <img
+                          src={msg.imagePreviewUrl}
+                          alt="Attached question screenshot"
+                          className="max-h-40 rounded-xl object-cover"
+                        />
+                      )}
+                      {msg.content ? (
+                        <div>{msg.content}</div>
+                      ) : (
                         <span className="inline-flex items-center gap-2 text-text-muted">
                           <Loader2 className="w-4 h-4 spinner-fast text-teal" aria-hidden="true" />
                           <span>Thinking…</span>
@@ -397,45 +591,66 @@ export function AiHelpView({
         </div>
 
         {/* Pinned Composer */}
-        <div className="p-4 sm:p-5 bg-bg-surface shrink-0 relative">
-          {quickMenuOpen && (
-            <div className="mb-3 rounded-2xl bg-periwinkle-soft p-2.5 flex flex-wrap gap-2 verify-pop">
-              {[
-                {
-                  label: "Focus for today",
-                  text: `Help me complete my remaining tasks for today in Week ${sprint.weekNumber}.`,
-                },
-                {
-                  label: "Project feedback",
-                  text: `How should I structure "${sprint.projectMilestone.title}" so it passes verification?`,
-                },
-                {
-                  label: "Internship prep",
-                  text: `What should I build next to prepare for ${profile.stream ?? "software"} internships at Level ${profile.level ?? 1}?`,
-                },
-              ].map((item) => (
+        <div className="p-4 sm:p-5 bg-bg-surface shrink-0 space-y-2">
+          {/* Status / Attachment / Listening chips above composer */}
+          {(attachedPhoto || isListening || voiceNotice) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {attachedPhoto && (
+                <div className="rounded-2xl bg-periwinkle-soft pl-2 pr-1.5 py-1.5 inline-flex items-center gap-2.5">
+                  <img
+                    src={attachedPhoto.previewUrl}
+                    alt={attachedPhoto.name}
+                    className="w-9 h-9 rounded-xl object-cover shrink-0"
+                  />
+                  <span className="text-sm font-semibold text-text-primary max-w-[160px] truncate">
+                    {attachedPhoto.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAttachedPhoto(null)}
+                    aria-label="Remove attached photo"
+                    className="min-w-[32px] min-h-[32px] rounded-full bg-bg-surface text-text-primary hover:bg-periwinkle inline-flex items-center justify-center"
+                  >
+                    <X className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+
+              {isListening && (
                 <button
-                  key={item.label}
                   type="button"
-                  onClick={() => {
-                    setInput(item.text);
-                    setQuickMenuOpen(false);
-                    textareaRef.current?.focus();
-                  }}
-                  className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-bg-surface text-sm font-semibold text-text-primary hover:bg-periwinkle"
+                  onClick={handleVoiceAction}
+                  className="min-h-[36px] px-3.5 py-1.5 rounded-full bg-aqua text-text-primary text-sm font-semibold inline-flex items-center gap-2"
                 >
-                  {item.label}
+                  <Mic className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                  <span>Listening… tap to stop</span>
                 </button>
-              ))}
+              )}
+
+              {voiceNotice && !isListening && (
+                <p className="text-sm font-medium text-text-secondary px-1">
+                  {voiceNotice}
+                </p>
+              )}
             </div>
           )}
+
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handlePhotoSelected}
+            className="sr-only"
+            aria-label="Choose a photo"
+          />
 
           <form
             onSubmit={(e) => {
               e.preventDefault();
               void sendChatMessage();
             }}
-            className="rounded-3xl bg-slate-soft p-3 sm:p-3.5 space-y-2.5"
+            className="rounded-3xl bg-slate-soft p-3 sm:p-3.5 space-y-2.5 focus-within:outline-2 focus-within:outline-teal focus-within:outline-offset-2"
           >
             <textarea
               ref={textareaRef}
@@ -448,27 +663,110 @@ export function AiHelpView({
                   void sendChatMessage();
                 }
               }}
-              placeholder="Ask about your roadmap, today's tasks, or internship prep..."
-              aria-label="Ask AI Help"
+              placeholder="Ask Skillo about your roadmap, today's tasks, or internship prep..."
+              aria-label="Ask Skillo"
               className="w-full resize-none bg-transparent px-2 py-1 text-[16px] text-text-primary placeholder:text-text-muted focus:outline-none max-h-36"
             />
 
             <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setQuickMenuOpen((prev) => !prev)}
-                aria-label="Insert plan context"
-                aria-expanded={quickMenuOpen}
-                className="min-w-[44px] min-h-[44px] rounded-full bg-bg-surface text-text-primary hover:bg-periwinkle-soft inline-flex items-center justify-center"
+              {/* Sideways-expanding + menu (reference 3.mp4) */}
+              <div
+                ref={menuContainerRef}
+                className="flex items-center gap-2"
               >
-                <Plus className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setPlusMenuOpen((prev) => !prev)}
+                  aria-label={plusMenuOpen ? "Close input options" : "Open input options"}
+                  aria-expanded={plusMenuOpen}
+                  className="min-w-[44px] min-h-[44px] rounded-full bg-bg-surface text-text-primary hover:bg-periwinkle-soft inline-flex items-center justify-center shrink-0"
+                >
+                  <Plus
+                    className="w-5 h-5"
+                    strokeWidth={1.9}
+                    aria-hidden="true"
+                    style={{
+                      transform: plusMenuOpen ? "rotate(45deg)" : "rotate(0deg)",
+                      transition: reduced
+                        ? "none"
+                        : `transform 240ms cubic-bezier(${(plusMenuOpen
+                            ? MOTION_EASE_ENTER
+                            : MOTION_EASE_EXIT
+                          ).join(",")})`,
+                    }}
+                  />
+                </button>
+
+                <AnimatePresence>
+                  {plusMenuOpen && (
+                    <div
+                      role="group"
+                      aria-label="Input options"
+                      className="flex items-center gap-2"
+                    >
+                      {plusActions.map((act, idx) => {
+                        const Icon = act.icon;
+                        return (
+                          <motion.div
+                            key={act.id}
+                            initial={
+                              reduced
+                                ? { opacity: 0 }
+                                : { opacity: 0, x: -12, scale: 0.9 }
+                            }
+                            animate={{
+                              opacity: 1,
+                              x: 0,
+                              scale: 1,
+                              transition: {
+                                duration: reduced ? 0.12 : 0.24,
+                                delay: reduced ? 0 : idx * 0.04,
+                                ease: MOTION_EASE_ENTER,
+                              },
+                            }}
+                            exit={
+                              reduced
+                                ? { opacity: 0, transition: { duration: 0.1 } }
+                                : {
+                                    opacity: 0,
+                                    x: -10,
+                                    scale: 0.9,
+                                    transition: {
+                                      duration: 0.18,
+                                      delay: (plusActions.length - 1 - idx) * 0.03,
+                                      ease: MOTION_EASE_EXIT,
+                                    },
+                                  }
+                            }
+                            className="relative group"
+                          >
+                            <button
+                              type="button"
+                              onClick={act.onClick}
+                              aria-label={act.label}
+                              className={`w-11 h-11 rounded-full inline-flex items-center justify-center transition-colors duration-[var(--duration-fast)] ${act.bg}`}
+                            >
+                              <Icon className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+                            </button>
+                            <span
+                              role="tooltip"
+                              className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full bg-text-primary text-white text-xs font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-[var(--duration-fast)]"
+                            >
+                              {act.label}
+                            </span>
+                          </motion.div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </AnimatePresence>
+              </div>
 
               <button
                 type="submit"
-                disabled={isStreaming || !input.trim()}
+                disabled={isStreaming || (!input.trim() && !attachedPhoto)}
                 aria-label="Send message"
-                className="min-w-[44px] min-h-[44px] rounded-full bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center"
+                className="min-w-[44px] min-h-[44px] rounded-full bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center shrink-0"
               >
                 {isStreaming ? (
                   <Loader2 className="w-5 h-5 spinner-fast" aria-hidden="true" />
@@ -481,113 +779,73 @@ export function AiHelpView({
         </div>
       </div>
 
-      {/* Preset Chip Expandable Detail Window */}
+      {/* Preset Chip Expandable Detail Window (shared AppModal) */}
       <AnimatePresence>
         {presetAnswer && (
-          <ModalPortal>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-              className="fixed inset-0 z-50 bg-[var(--color-backdrop)] flex items-end sm:items-center justify-center p-0 sm:p-6"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="ai-preset-title"
-              onClick={(e) => {
-                if (e.target === e.currentTarget) setPresetAnswer(null);
-              }}
-            >
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: 12 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: 12 }}
-                transition={{ type: "spring", duration: 0.4, bounce: 0.14 }}
-                className="w-full sm:max-w-xl rounded-t-3xl sm:rounded-3xl bg-bg-surface shadow-[var(--shadow-overlay)] overflow-hidden flex flex-col max-h-[88vh]"
-              >
-                <div className="px-6 py-5 bg-periwinkle-soft flex items-start justify-between gap-4 shrink-0">
-                  <div className="space-y-2">
-                    <Badge tone="teal" size="sm">
-                      Skillo guidance
-                    </Badge>
-                    <h2
-                      id="ai-preset-title"
-                      className="text-xl font-bold text-text-primary leading-snug"
-                    >
-                      {presetAnswer.question}
-                    </h2>
-                  </div>
-                  <button
-                    ref={detailCloseRef}
-                    type="button"
-                    onClick={() => setPresetAnswer(null)}
-                    aria-label="Close"
-                    className="min-w-[44px] min-h-[44px] rounded-xl bg-bg-surface flex items-center justify-center text-text-primary hover:bg-periwinkle shrink-0"
-                  >
-                    <X className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
-                  </button>
-                </div>
+          <AppModal
+            title={presetAnswer.question}
+            headerTone="periwinkle-soft"
+            size="lg"
+            headerMeta={
+              <Badge tone="teal" size="sm">
+                Ask Skillo guidance
+              </Badge>
+            }
+            onClose={() => setPresetAnswer(null)}
+            footer={
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const q = presetAnswer.question;
+                    setPresetAnswer(null);
+                    void sendChatMessage(q);
+                  }}
+                  className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-bg-surface text-text-primary hover:bg-periwinkle"
+                >
+                  Ask follow-up in chat
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPresetAnswer(null)}
+                  className="btn-primary-hover min-h-[44px] px-5 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green"
+                >
+                  Got it
+                </button>
+              </>
+            }
+          >
+            <section className="space-y-1.5">
+              <h3 className="text-sm font-bold text-text-muted">Short answer</h3>
+              <p className="text-[17px] text-text-primary leading-relaxed font-medium">
+                {presetAnswer.shortAnswer}
+              </p>
+            </section>
 
-                <div className="p-6 space-y-5 overflow-y-auto flex-1">
-                  <section className="space-y-1.5">
-                    <h3 className="text-sm font-bold text-text-muted">
-                      Short answer
-                    </h3>
-                    <p className="text-[17px] text-text-primary leading-relaxed font-medium">
-                      {presetAnswer.shortAnswer}
-                    </p>
-                  </section>
+            {presetAnswer.steps.length > 0 && (
+              <section className="rounded-2xl bg-slate-soft p-5 space-y-2.5">
+                <h3 className="text-sm font-bold text-text-primary">Steps</h3>
+                <ul className="space-y-2 text-[16px] text-text-secondary leading-relaxed">
+                  {presetAnswer.steps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
-                  {presetAnswer.steps.length > 0 && (
-                    <section className="rounded-2xl bg-slate-soft p-5 space-y-2.5">
-                      <h3 className="text-sm font-bold text-text-primary">
-                        Steps
-                      </h3>
-                      <ul className="space-y-2 text-[16px] text-text-secondary leading-relaxed">
-                        {presetAnswer.steps.map((step) => (
-                          <li key={step}>{step}</li>
-                        ))}
-                      </ul>
-                    </section>
-                  )}
-
-                  {presetAnswer.whatToDoNext && (
-                    <section className="rounded-2xl bg-aqua-soft p-5 space-y-1.5">
-                      <h3 className="text-sm font-bold text-text-primary">
-                        What to do next
-                      </h3>
-                      <p className="text-[16px] text-text-primary leading-relaxed">
-                        {presetAnswer.whatToDoNext}
-                      </p>
-                    </section>
-                  )}
-                </div>
-
-                <div className="px-6 py-4 bg-periwinkle-soft flex flex-wrap items-center justify-end gap-3 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const q = presetAnswer.question;
-                      setPresetAnswer(null);
-                      void sendChatMessage(q);
-                    }}
-                    className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-bg-surface text-text-primary hover:bg-periwinkle"
-                  >
-                    Ask follow-up in chat
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPresetAnswer(null)}
-                    className="btn-primary-hover min-h-[44px] px-5 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green"
-                  >
-                    Got it
-                  </button>
-                </div>
-              </motion.div>
-            </motion.div>
-          </ModalPortal>
+            {presetAnswer.whatToDoNext && (
+              <section className="rounded-2xl bg-aqua-soft p-5 space-y-1.5">
+                <h3 className="text-sm font-bold text-text-primary">
+                  What to do next
+                </h3>
+                <p className="text-[16px] text-text-primary leading-relaxed">
+                  {presetAnswer.whatToDoNext}
+                </p>
+              </section>
+            )}
+          </AppModal>
         )}
       </AnimatePresence>
-    </MotionConfig>
+    </>
   );
 }

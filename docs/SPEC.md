@@ -1,4 +1,4 @@
-# Skillo (CareerOS) — v3 Product & Design Specification
+# Skillo (CareerOS) — v3.1 Product & Design Specification
 
 **Product:** Skillo (Weekly AI Career Companion)  
 **Stack:** Next.js 15 (App Router, TypeScript), Tailwind CSS v4, shadcn structure (`components.json` -> `src/components/ui`), `motion`, `lucide-react` (sparingly), `@google/genai` (server route handlers only), Vitest  
@@ -12,7 +12,8 @@
 - **No AI-slop:** Zero emojis, zero decorative icons, zero gradients-for-the-sake-of-it, zero glassmorphism, zero generic sparkle motifs.
 - **Zero outlines / translucent tints on surfaces:** No borders or outlines on chips, badges, status labels, or cards. Depth and hierarchy come strictly from **spacing and solid fill contrast**, never hairline strokes or translucent washes.
 - **Shared primitives:** One shared `Badge` (`src/components/ui/badge.tsx`) and one shared `Indicator` (`src/components/ui/indicator.tsx`) reused across every surface (status, level, deadline, streak, progress, diff tags). Old ad-hoc badge/chip markup is removed.
-- **Motion:** Smooth, stable, interruptible (`transform` and `opacity` only where possible, exponential ease-out `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`, spring transitions in `motion` for the Fan Deck detail panel, zero layout shift, full `prefers-reduced-motion` support).
+- **Motion:** Smooth, stable, interruptible (`transform` and `opacity` only, `src/lib/motion.ts`: durations 180–320ms for UI and up to 450ms for shared-element expansions, `cubic-bezier(0.22, 1, 0.36, 1)` enter curve, `cubic-bezier(0.4, 0, 1, 1)` exit curve, well-damped `CARD_SPRING` for card/carousel movement, zero layout shift, full `prefers-reduced-motion` support).
+- **Shared Modal / Sheet (`src/components/ui/modal.tsx`) & Undo Toast (`src/components/ui/toast.tsx`):** Every popup uses `AppModal` with coloured header band, scrollable body only, fixed footer, focus trap/restoration, scrollbar-gutter-safe body scroll lock (`src/lib/scroll-lock.ts`), Esc/backdrop dismissal, and mobile bottom-sheet drag-to-dismiss. Action feedback uses the bottom-centre dark-teal `ToastBanner` with 4s Undo (`aria-live="polite"`, replaces rather than stacks).
 
 ---
 
@@ -55,8 +56,8 @@ Four top-level routes sharing `localStorage` state (`CompassState`), rendered wi
 
 1. **`/` — This Week** (Landing + Onboarding when no profile/sprint exists; Fan Deck workspace once onboarded)
 2. **`/progress` — My Progress** (Overall weighted score, 4 individual progress cards, Streak card, Editable Student Profile, What You Shipped timeline)
-3. **`/opportunities` — Opportunities** (Segmented control: `Hackathons | Internships`, Add Any Opportunity flow, detail modal, internship prep actions)
-4. **`/ai-help` — AI Help** (Context-aware Skillo study & career assistant with preset chips + streaming thread)
+3. **`/opportunities` — Opportunities** (Segmented control: `Hackathons | Internships`, 3D perspective carousel + Saved items row, Add Any Opportunity flow, detail modal, internship prep actions)
+4. **`/ask-skillo` — Ask Skillo** (`/ai-help` redirects to `/ask-skillo`; context-aware Skillo study & career assistant with preset chips, sideways-expanding `+` menu for Photo/Voice/Type, and streaming thread)
 
 ---
 
@@ -77,7 +78,13 @@ Four top-level routes sharing `localStorage` state (`CompassState`), rendered wi
   2. **This week's tasks** (weekly Learn & Project roadmap objectives and remaining milestones; solid Teal `#307473` surface with `#FFFFFF` ink).
   3. **Matched opportunity** (pinned Hackathon or Internship for this week; solid Aqua `#2DC2BD` surface with `#0D2622` ink).
 - **Art slot:** Minimal solid-tone geometric/numeric progress mark built from tokens (e.g., large tabular completion figure `2/3` or `Week 1`), zero Unsplash photos, no unnecessary icons.
-- **Deck fixes:** Clear all `setTimeout` timers on unmount; synchronize `order` state cleanly when `cards` prop IDs change; prevent swipe pointer-up gestures from also triggering `onClick`; preserve full arrow-key navigation and ARIA labels.
+- **Deck & Primary Actions (`src/components/ui/fan-deck-card.tsx`, `src/lib/schedule.ts`, `src/lib/lighter-plan.ts`):**
+  - Hover, fan, and lift run purely on CSS variable-driven `transform` transitions (`--ease-enter` on open, `--ease-exit` on close, `--ease-spring` on lift-to-top) with debounced pointer hover and swipe-vs-click protection. Shared-element `layoutId` expansion opens `DeckDetailModal` with matching reverse on close.
+  - **Start next task:** Primary CTA opens the next unfinished task (today's first unfinished task, else next scheduled), or enters a calm `"All done for today"` state when complete.
+  - **Move to tomorrow:** Unfinished tasks can be moved to tomorrow from Today's card or `DeckDetailModal` without breaking the streak, triggering the Undo toast.
+  - **Make it lighter (deterministic preview):** Previews before/after today minutes, keeps 1 streak-critical task, shifts lower-priority tasks to tomorrow (never deleting tasks), and reports calmly if today is already light.
+  - **Weekly hours slider (`src/components/ui/weekly-hours-slider.tsx`):** Accessible pill slider (`min: 2`, `max: 24`, whole-hour `1h` snap, ticks every `4h`) with `Light / Steady / Focused / Intense` bands and a restrained Aqua glow + particle burst at max (skipped under reduced-motion), shared between Onboarding Hours (synced with `[4, 8, 12, 16]` presets) and Profile Edit.
+  - **Onboarding Step 5 (`focus-topic`):** Single uniform selection grid with solid fill active states and a fixed bottom action bar (`Back` / `Finish`).
 - **Interaction model:**
   - Clicking a **non-top** card lifts and brings it to the top of the deck.
   - Clicking the **top** card opens the **Expandable Detail Window** with a smooth shared-element transition (`motion` `layoutId` / spring physics).
@@ -112,12 +119,13 @@ Four top-level routes sharing `localStorage` state (`CompassState`), rendered wi
   - **Internships:** `applied or prepared internships / saved internships` (returns `0` when 0 saved, with clear prompt)
   - **Hackathons:** `applied or prepared hackathons / saved hackathons` (returns `0` when 0 saved)
   - **Overall:** Weighted average using `PROGRESS_WEIGHTS` (`0–100%`).
-- **Layout:**
-  - Top **Overall** progress card (large tabular score, one-word status like `Steady` / `Strong` / `Starting`, segmented ring or bar, one plain-language summary sentence).
-  - 2x2 grid of **Individual Progress** cards (**Learning**, **Projects**, **Internships**, **Hackathons**) styled after the VO2-Max reference card: large number, one-word status, segmented ring, one plain-language sentence, zero outlines.
-  - Dedicated **Streak & Best Streak** card.
-  - **Editable Student Profile** card + **What you shipped** timeline retained on this page.
-  - Rings and numeric counters animate smoothly on **first view only**.
+- **5-Minute Quiz & Quiz History (`src/components/PhonePracticeModal.tsx`, `src/lib/quiz-history.ts`, `src/components/QuizHistoryCard.tsx`):**
+  - Smooth 220ms color/opacity crossfades (no shake or bounce), icon scale-in (`0.8 -> 1`), immediate post-answer option lock, reserved explanation height to prevent Next-button jump, and `scaleX` progress bar.
+  - Completed attempts are saved in `localStorage` (`skillo_quiz_history_v1`, versioned schema `version: 1`, capped at 50 attempts) with date, level/topic, score, duration, and question review; My Progress displays a trend summary (best, average, attempts) and clickable attempt review modal.
+- **Opportunities (`/opportunities`) 3D Carousel (`src/components/OpportunityCarousel.tsx`):**
+  - Segmented `Hackathons | Internships` control above a 3D perspective carousel where the centre card shows only organisation, title, deadline label, and fit label; neighbours scale to ~0.85 and angle 15–18°. Supports Prev/Next, keyboard arrows, swipe/drag, neighbour click, mobile 1-card peek, Saved items row below, and full actions inside the shared `AppModal`.
+- **Ask Skillo (`/ask-skillo`, `/ai-help` redirect):**
+  - Sideways-expanding `+` menu (`Photo`, `Voice`, `Type`) with staggered 40ms transforms and `+` -> `×` rotation, photo thumbnail attachment sent to `/api/ai-help` (with graceful text fallback), browser SpeechRecognition voice input, and smart auto-scroll.
 
 ### 4.5 Opportunities (`/opportunities`)
 - **Segmented control:** `Hackathons | Internships` using flat token styling (no borders).

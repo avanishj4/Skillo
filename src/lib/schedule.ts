@@ -120,3 +120,117 @@ export function getAllScheduledDates(sprint: WeeklySprint): Map<string, PlanChec
   }
   return byDate;
 }
+
+/**
+ * Moves a single unfinished checklist item to tomorrow (`todayKey + 1`).
+ * Never moves completed items (`item.done === true`).
+ */
+export function moveTaskToTomorrow(
+  sprint: WeeklySprint,
+  section: "skill" | "project" | "hackathon",
+  itemId: string,
+  todayKey: string = toLocalDateKey()
+): { sprint: WeeklySprint; moved: boolean; movedText?: string } {
+  const tomorrowKey = addDaysToLocalKey(todayKey, 1);
+  let moved = false;
+  let movedText: string | undefined;
+
+  const updateList = (items: PlanChecklistItem[] | undefined) =>
+    items?.map((item) => {
+      if (item.id !== itemId || item.done) return item;
+      moved = true;
+      movedText = item.text;
+      return { ...item, scheduledDate: tomorrowKey };
+    });
+
+  const nextSprint: WeeklySprint = {
+    ...sprint,
+    skillTask:
+      section === "skill"
+        ? { ...sprint.skillTask, checklist: updateList(sprint.skillTask.checklist) }
+        : sprint.skillTask,
+    projectMilestone:
+      section === "project"
+        ? {
+            ...sprint.projectMilestone,
+            checklist: updateList(sprint.projectMilestone.checklist),
+          }
+        : sprint.projectMilestone,
+    matchedOpportunity:
+      section === "hackathon"
+        ? {
+            ...sprint.matchedOpportunity,
+            checklist: updateList(sprint.matchedOpportunity.checklist),
+          }
+        : sprint.matchedOpportunity,
+  };
+
+  return moved ? { sprint: nextSprint, moved: true, movedText } : { sprint, moved: false };
+}
+
+export interface NextTaskTarget {
+  cardId: "today" | "week" | "opportunity";
+  section: "skill" | "project" | "hackathon";
+  itemId: string;
+  text: string;
+}
+
+/**
+ * Picks the next unfinished task to start:
+ * 1. Priority: today's first unfinished task (opens "today" card)
+ * 2. Otherwise: next upcoming scheduled unfinished task (opens "week" or "opportunity" card)
+ * 3. If everything is done, returns null ("All done for today" state)
+ */
+export function getNextTaskTarget(
+  sprint: WeeklySprint,
+  todayKey: string = toLocalDateKey()
+): NextTaskTarget | null {
+  const todayTasks = getTasksForDate(sprint, todayKey);
+  const firstToday = todayTasks.find((t) => !t.item.done);
+  if (firstToday) {
+    return {
+      cardId: "today",
+      section: firstToday.section,
+      itemId: firstToday.item.id,
+      text: firstToday.item.text,
+    };
+  }
+
+  const candidates: Array<{
+    section: "skill" | "project" | "hackathon";
+    cardId: "week" | "opportunity";
+    item: PlanChecklistItem;
+  }> = [
+    ...(sprint.skillTask.checklist ?? []).map((item) => ({
+      section: "skill" as const,
+      cardId: "week" as const,
+      item,
+    })),
+    ...(sprint.projectMilestone.checklist ?? []).map((item) => ({
+      section: "project" as const,
+      cardId: "week" as const,
+      item,
+    })),
+    ...(sprint.matchedOpportunity.checklist ?? []).map((item) => ({
+      section: "hackathon" as const,
+      cardId: "opportunity" as const,
+      item,
+    })),
+  ].filter((c) => !c.item.done);
+
+  if (candidates.length === 0) return null;
+
+  candidates.sort((a, b) => {
+    const da = a.item.scheduledDate ?? "9999-99-99";
+    const db = b.item.scheduledDate ?? "9999-99-99";
+    return da.localeCompare(db);
+  });
+
+  const next = candidates[0];
+  return {
+    cardId: next.cardId,
+    section: next.section,
+    itemId: next.item.id,
+    text: next.item.text,
+  };
+}

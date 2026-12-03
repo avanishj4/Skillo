@@ -1,11 +1,28 @@
 "use client";
 
 import type { ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { AnimatePresence } from "motion/react";
 import { useCompass } from "@/components/CompassProvider";
 import { LandingView } from "@/components/LandingView";
-import { DiagnosticIntake } from "@/components/DiagnosticIntake";
 import { BottomNav } from "@/components/BottomNav";
-import { ProofVerifier } from "@/components/ProofVerifier";
+
+const DiagnosticIntake = dynamic(
+  () => import("@/components/DiagnosticIntake").then((m) => m.DiagnosticIntake),
+  {
+    loading: () => (
+      <div className="max-w-[660px] mx-auto px-4 sm:px-6 py-12 space-y-5">
+        <div className="h-4 w-40 rounded-full bg-periwinkle-soft animate-pulse" />
+        <div className="h-72 rounded-3xl bg-bg-surface animate-pulse" />
+      </div>
+    ),
+  }
+);
+
+const ProofVerifier = dynamic(
+  () => import("@/components/ProofVerifier").then((m) => m.ProofVerifier),
+  { ssr: false }
+);
 
 export function WorkspaceShell({
   children,
@@ -30,8 +47,18 @@ export function WorkspaceShell({
 
   if (!hydrated) {
     return (
-      <main className="flex-1 max-w-[1160px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="h-44 rounded-2xl bg-bg-surface animate-pulse" />
+      <main className="flex-1 max-w-[1160px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 lg:pt-10 pb-16 space-y-6">
+        <div className="space-y-2.5">
+          <div className="h-7 w-44 rounded-full bg-periwinkle-soft animate-pulse" />
+          <div className="h-10 w-72 rounded-2xl bg-slate-soft animate-pulse" />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+          <div className="lg:col-span-8 h-[480px] rounded-3xl bg-bg-surface animate-pulse" />
+          <div className="hidden lg:block lg:col-span-4 space-y-4">
+            <div className="h-64 rounded-3xl bg-bg-surface animate-pulse" />
+            <div className="h-44 rounded-3xl bg-bg-surface animate-pulse" />
+          </div>
+        </div>
       </main>
     );
   }
@@ -65,15 +92,17 @@ export function WorkspaceShell({
         {children({ profile, sprint })}
       </div>
 
-      {verifyTarget && (
-        <ProofVerifier
-          profile={profile}
-          sprint={sprint}
-          milestoneType={verifyTarget}
-          onClose={() => setVerifyTarget(null)}
-          onResult={handleVerifyResult}
-        />
-      )}
+      <AnimatePresence>
+        {verifyTarget && (
+          <ProofVerifier
+            profile={profile}
+            sprint={sprint}
+            milestoneType={verifyTarget}
+            onClose={() => setVerifyTarget(null)}
+            onResult={handleVerifyResult}
+          />
+        )}
+      </AnimatePresence>
 
       <BottomNav />
     </main>

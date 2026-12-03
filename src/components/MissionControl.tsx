@@ -1,27 +1,38 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, MotionConfig } from "motion/react";
-import { AlertCircle, Loader2, Share2, X } from "lucide-react";
+import { AnimatePresence } from "motion/react";
+import { AlertCircle, ArrowRight, Check, Share2, X } from "lucide-react";
 import {
   DeckDetailModal,
   type DeckDetailData,
   type DetailChecklistRow,
 } from "@/components/DeckDetailModal";
-import { ModalPortal } from "@/components/ModalPortal";
-import { PhonePracticeModal } from "@/components/PhonePracticeModal";
-import { TeammatePitchModal } from "@/components/TeammatePitchModal";
 import { Badge, DiffBadge } from "@/components/ui/badge";
 import { FanDeckCard, type DeckCard } from "@/components/ui/fan-deck-card";
 import { Indicator } from "@/components/ui/indicator";
+import { AppModal } from "@/components/ui/modal";
 import { buildTeammatePitch, formatDeadlineLabel, formatWhyForYou } from "@/lib/copy";
+import { previewLighterPlan } from "@/lib/lighter-plan";
 import {
   getPhonePracticeSession,
   type PhonePracticeResult,
 } from "@/lib/phone-practice";
-import { getTasksForDate, toLocalDateKey } from "@/lib/schedule";
+
+const PhonePracticeModal = dynamic(
+  () => import("@/components/PhonePracticeModal").then((m) => m.PhonePracticeModal),
+  { ssr: false }
+);
+
+const TeammatePitchModal = dynamic(
+  () => import("@/components/TeammatePitchModal").then((m) => m.TeammatePitchModal),
+  { ssr: false }
+);
+import { getNextTaskTarget, getTasksForDate, toLocalDateKey } from "@/lib/schedule";
 import type {
+  QuizAttempt,
   StudentProfile,
   VerificationLog,
   WeeklySprint,
@@ -54,13 +65,13 @@ interface MissionControlProps {
   onCompleteCardItems?: (
     targets: Array<{ section: "skill" | "project" | "hackathon"; itemId: string }>
   ) => void;
+  onMoveTaskToTomorrow?: (
+    section: "skill" | "project" | "hackathon",
+    itemId: string
+  ) => void;
+  onApplyLighterPlan?: (nextSprint: WeeklySprint) => void;
+  onQuizComplete?: (attempt: QuizAttempt) => void;
 }
-
-const QUICK_CONSTRAINTS = [
-  "Exams next week — keep it to 4 hrs",
-  "This feels hard — make it simpler",
-  "Find a team hackathon for this weekend",
-];
 
 function DeckArtMetric({
   topLabel,
@@ -132,25 +143,28 @@ export function MissionControl({
   onOpenVerify,
   onToggleChecklist,
   onCompleteCardItems,
+  onMoveTaskToTomorrow,
+  onApplyLighterPlan,
+  onQuizComplete,
 }: MissionControlProps) {
   const router = useRouter();
   const [expandedCardId, setExpandedCardId] = useState<DeckCardId | null>(null);
-  const [replanOpen, setReplanOpen] = useState(false);
+  const [lighterOpen, setLighterOpen] = useState(false);
   const [phonePractice, setPhonePractice] = useState<
     PhonePracticeResult[] | null
   >(null);
   const [phoneExcludeIds, setPhoneExcludeIds] = useState<string[]>([]);
   const [teammatePitchOpen, setTeammatePitchOpen] = useState(false);
-  const [customConstraint, setCustomConstraint] = useState("");
-  const [activeConstraintText, setActiveConstraintText] = useState<
-    string | null
-  >(null);
   const [planChangeSummary, setPlanChangeSummary] = useState<{
     heading: string;
     key: number;
   } | null>(null);
 
   const todayKey = toLocalDateKey();
+  const lighterPreview = useMemo(
+    () => (lighterOpen ? previewLighterPlan(sprint, todayKey) : null),
+    [lighterOpen, sprint, todayKey]
+  );
   const todayEntries = useMemo(
     () => getTasksForDate(sprint, todayKey),
     [sprint, todayKey]
@@ -210,6 +224,11 @@ export function MissionControl({
     (sum, entry) => sum + (entry.item.estMinutes ?? 20),
     0
   );
+  const firstUnfinishedToday = todayEntries.find((e) => !e.item.done);
+  const nextTaskTarget = useMemo(
+    () => getNextTaskTarget(sprint, todayKey),
+    [sprint, todayKey]
+  );
 
   const deckCards: DeckCard[] = useMemo(
     () => [
@@ -225,6 +244,17 @@ export function MissionControl({
           "Review this week's roadmap or try a 5-minute practice round.",
         tint: "var(--color-periwinkle)",
         ink: "var(--color-text-primary)",
+        quickAction:
+          firstUnfinishedToday && onMoveTaskToTomorrow
+            ? {
+                label: "Move to tomorrow",
+                onClick: () =>
+                  onMoveTaskToTomorrow(
+                    firstUnfinishedToday.section,
+                    firstUnfinishedToday.item.id
+                  ),
+              }
+            : undefined,
         art: (
           <DeckArtMetric
             topLabel="Today"
@@ -276,6 +306,8 @@ export function MissionControl({
       },
     ],
     [
+      firstUnfinishedToday,
+      onMoveTaskToTomorrow,
       profile,
       sprint,
       todayDoneCount,
@@ -323,6 +355,7 @@ export function MissionControl({
         resources: learnResources,
         isCompleted:
           checklist.length > 0 && checklist.every((item) => item.done),
+        canMoveToTomorrow: true,
       };
     }
 
@@ -446,52 +479,41 @@ export function MissionControl({
     mode: "constraint" | "week2" | "realign"
   ) {
     if (!constraint.trim() || isBusy) return;
-    setActiveConstraintText(constraint);
     try {
       await onReplan(constraint, mode);
       setPlanChangeSummary({
         heading:
           mode === "week2"
             ? `Week ${sprint.weekNumber + 1} is ready`
-            : "Your plan is lighter",
+            : "Your plan is updated",
         key: Date.now(),
       });
-      if (mode === "constraint") {
-        setCustomConstraint("");
-        setReplanOpen(false);
-      }
     } finally {
-      setActiveConstraintText(null);
+      // handled in parent
     }
   }
 
-  const nextAction =
-    todayTotalCount > 0 && todayDoneCount < todayTotalCount
+  const verifyOrNextWeek = !skillVerified
+    ? {
+        label: "Show Learn work",
+        run: () => onOpenVerify("skill"),
+      }
+    : !projectVerified
       ? {
-          label: "Open today's tasks",
-          run: () => setExpandedCardId("today"),
+          label: "Show Project work",
+          run: () => onOpenVerify("project"),
         }
-      : !skillVerified
-        ? {
-            label: "Show Learn work",
-            run: () => onOpenVerify("skill"),
-          }
-        : !projectVerified
-          ? {
-              label: "Show Project work",
-              run: () => onOpenVerify("project"),
-            }
-          : {
-              label: `Start Week ${sprint.weekNumber + 1}`,
-              run: () =>
-                void triggerReplan(
-                  `Student verified Week ${sprint.weekNumber}. Generate Week ${sprint.weekNumber + 1}.`,
-                  "week2"
-                ),
-            };
+      : {
+          label: `Start Week ${sprint.weekNumber + 1}`,
+          run: () =>
+            void triggerReplan(
+              `Student verified Week ${sprint.weekNumber}. Generate Week ${sprint.weekNumber + 1}.`,
+              "week2"
+            ),
+        };
 
   return (
-    <MotionConfig reducedMotion="user">
+    <>
       <div className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-2">
@@ -521,7 +543,7 @@ export function MissionControl({
             <button
               type="button"
               disabled={isBusy}
-              onClick={() => setReplanOpen(true)}
+              onClick={() => setLighterOpen(true)}
               className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-bg-surface text-text-primary hover:bg-periwinkle-soft"
             >
               Make it lighter
@@ -714,6 +736,29 @@ export function MissionControl({
               Click a card beneath to bring it forward. Click the top card to open details.
             </p>
 
+            {/* Primary CTA on mobile: Start next task / All done for today */}
+            <div className="lg:hidden w-full">
+              {nextTaskTarget ? (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => setExpandedCardId(nextTaskTarget.cardId)}
+                  className="btn-primary-hover w-full min-h-[52px] px-6 py-3 rounded-2xl text-[17px] font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2"
+                >
+                  <span>Start next task</span>
+                  <ArrowRight className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                </button>
+              ) : (
+                <div
+                  role="status"
+                  className="w-full min-h-[52px] px-6 py-3 rounded-2xl text-[17px] font-semibold bg-deep-green-soft text-text-primary inline-flex items-center justify-center gap-2"
+                >
+                  <Check className="w-4 h-4 text-deep-green" strokeWidth={2.25} aria-hidden="true" />
+                  <span>All done for today</span>
+                </div>
+              )}
+            </div>
+
             {/* Mobile Quick Practice */}
             <div className="lg:hidden w-full rounded-2xl bg-periwinkle-soft p-4 flex items-center justify-between gap-4">
               <div className="space-y-0.5">
@@ -756,18 +801,39 @@ export function MissionControl({
                 <p className="text-sm font-semibold text-text-muted">
                   Next action
                 </p>
+                {nextTaskTarget ? (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => setExpandedCardId(nextTaskTarget.cardId)}
+                    className="btn-primary-hover w-full min-h-[52px] px-5 py-3 rounded-2xl text-[17px] font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2"
+                  >
+                    <span>Start next task</span>
+                    <ArrowRight className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                  </button>
+                ) : (
+                  <div className="space-y-2">
+                    <div
+                      role="status"
+                      className="w-full min-h-[52px] px-5 py-3 rounded-2xl text-[17px] font-semibold bg-deep-green-soft text-text-primary inline-flex items-center justify-center gap-2"
+                    >
+                      <Check className="w-4 h-4 text-deep-green" strokeWidth={2.25} aria-hidden="true" />
+                      <span>All done for today</span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={verifyOrNextWeek.run}
+                      className="w-full min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-periwinkle-soft text-text-primary hover:bg-periwinkle"
+                    >
+                      {verifyOrNextWeek.label}
+                    </button>
+                  </div>
+                )}
                 <button
                   type="button"
                   disabled={isBusy}
-                  onClick={nextAction.run}
-                  className="btn-primary-hover w-full min-h-[48px] px-5 py-3 rounded-2xl text-[17px] font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center"
-                >
-                  {nextAction.label}
-                </button>
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => setReplanOpen(true)}
+                  onClick={() => setLighterOpen(true)}
                   className="w-full min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-slate-soft text-text-secondary hover:bg-periwinkle-soft hover:text-text-primary"
                 >
                   Make it lighter
@@ -815,6 +881,7 @@ export function MissionControl({
             onToggleItem={(section, itemId) =>
               onToggleChecklist?.(section, itemId)
             }
+            onMoveToTomorrow={onMoveTaskToTomorrow}
             onComplete={() => {
               const unticked = detailData.checklist
                 .filter((c) => !c.done)
@@ -828,124 +895,142 @@ export function MissionControl({
         )}
       </AnimatePresence>
 
-      {/* Change My Plan Sheet */}
-      {replanOpen && (
-        <ModalPortal>
-          <div
-            className="fixed inset-0 z-50 bg-[var(--color-backdrop)] flex items-end sm:items-center justify-center p-0 sm:p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="replan-title"
-            onClick={(e) => {
-              if (e.target === e.currentTarget && !isBusy) setReplanOpen(false);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && !isBusy) setReplanOpen(false);
-            }}
-          >
-            <div className="modal-enter w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-bg-surface shadow-[var(--shadow-overlay)] overflow-hidden">
-              <div className="px-6 py-4 bg-periwinkle-soft flex items-center justify-between gap-3">
-                <h2
-                  id="replan-title"
-                  className="text-[length:var(--text-h2)] font-bold text-text-primary"
-                >
-                  Change my plan
-                </h2>
+      {/* Make It Lighter Deterministic Preview Modal */}
+      <AnimatePresence>
+        {lighterOpen && lighterPreview && (
+          <AppModal
+            title="Make today lighter"
+            headerTone="periwinkle-soft"
+            size="md"
+            headerMeta={
+              <Badge tone="teal-soft" size="sm">
+                Preview plan
+              </Badge>
+            }
+            onClose={() => setLighterOpen(false)}
+            footer={
+              lighterPreview.canLighten ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setLighterOpen(false)}
+                    className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-bg-surface text-text-primary hover:bg-periwinkle"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onApplyLighterPlan?.(lighterPreview.nextSprint);
+                      setLighterOpen(false);
+                      setPlanChangeSummary({
+                        heading: "Today's plan is lighter",
+                        key: Date.now(),
+                      });
+                    }}
+                    className="btn-primary-hover min-h-[44px] px-6 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center gap-1.5"
+                  >
+                    <Check className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                    <span>Apply</span>
+                  </button>
+                </>
+              ) : (
                 <button
                   type="button"
-                  disabled={isBusy}
-                  onClick={() => setReplanOpen(false)}
-                  aria-label="Close"
-                  className="min-w-[44px] min-h-[44px] rounded-xl bg-bg-surface flex items-center justify-center text-text-secondary hover:bg-periwinkle"
+                  onClick={() => setLighterOpen(false)}
+                  className="btn-primary-hover min-h-[44px] px-6 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green"
                 >
-                  <X className="w-5 h-5" strokeWidth={1.75} />
+                  Close
                 </button>
-              </div>
+              )
+            }
+          >
+            <p className="text-[17px] text-text-secondary leading-relaxed">
+              {lighterPreview.reason}
+            </p>
 
-              <div className="p-6 space-y-5">
-                <p className="text-[17px] text-text-secondary">
-                  Tell us what changed. We will fit the plan to your week.
-                </p>
+            {lighterPreview.canLighten && (
+              <div className="space-y-4">
+                {/* Before / After comparison */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-teal-soft p-4 space-y-1">
+                    <p className="text-xs font-semibold text-text-muted">
+                      Today&apos;s load
+                    </p>
+                    <p className="font-[family-name:var(--font-display-stack)] text-xl font-bold text-text-primary tabular-nums inline-flex items-center gap-2">
+                      <span>{lighterPreview.beforeMinutes} min</span>
+                      <ArrowRight className="w-4 h-4 text-teal" aria-hidden="true" />
+                      <span>{lighterPreview.afterMinutes} min</span>
+                    </p>
+                  </div>
 
-                <div className="space-y-2.5">
-                  {QUICK_CONSTRAINTS.map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => void triggerReplan(item, "constraint")}
-                      className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-slate-soft text-left text-[17px] font-medium text-text-primary hover:bg-periwinkle flex items-center justify-between gap-2"
-                    >
-                      <span>{item}</span>
-                      {isBusy && activeConstraintText === item && (
-                        <Loader2 className="w-4 h-4 spinner-fast text-teal shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                      )}
-                    </button>
-                  ))}
+                  <div className="rounded-2xl bg-periwinkle-soft p-4 space-y-1">
+                    <p className="text-xs font-semibold text-text-muted">
+                      Shifted to tomorrow
+                    </p>
+                    <p className="font-[family-name:var(--font-display-stack)] text-xl font-bold text-text-primary tabular-nums">
+                      {lighterPreview.movedCount}{" "}
+                      {lighterPreview.movedCount === 1 ? "task" : "tasks"}
+                    </p>
+                  </div>
                 </div>
 
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void triggerReplan(customConstraint, "constraint");
-                  }}
-                  className="space-y-3 pt-2"
-                >
-                  <label className="block space-y-1.5">
-                    <span className="text-sm font-semibold text-text-primary">
-                      Or tell us in your own words
-                    </span>
-                    <input
-                      type="text"
-                      value={customConstraint}
-                      disabled={isBusy}
-                      onChange={(e) => setCustomConstraint(e.target.value)}
-                      placeholder="e.g. Only free on Sunday"
-                      className="w-full min-h-[48px] px-4 rounded-xl bg-slate-soft text-[17px] text-text-primary placeholder:text-text-muted focus:bg-periwinkle-soft focus:outline-none"
-                    />
-                  </label>
+                {lighterPreview.keptTaskText && (
+                  <div className="rounded-2xl bg-deep-green-soft p-4 space-y-1">
+                    <p className="text-xs font-bold text-deep-green">
+                      Kept today (protects your streak)
+                    </p>
+                    <p className="text-[16px] font-semibold text-text-primary">
+                      {lighterPreview.keptTaskText}
+                    </p>
+                  </div>
+                )}
 
-                  <button
-                    type="submit"
-                    disabled={isBusy || !customConstraint.trim()}
-                    className="btn-primary-hover w-full min-h-[48px] px-6 py-3 rounded-xl text-base font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2"
-                  >
-                    {isBusy ? (
-                      <>
-                        <Loader2 className="w-5 h-5 spinner-fast" strokeWidth={1.75} aria-hidden="true" />
-                        <span>Updating plan</span>
-                      </>
-                    ) : (
-                      <span>Update my plan</span>
-                    )}
-                  </button>
-                </form>
+                {lighterPreview.movedTaskTexts.length > 0 && (
+                  <div className="rounded-2xl bg-slate-soft p-4 space-y-2">
+                    <p className="text-xs font-bold text-text-muted">
+                      Moving to tomorrow (kept in your plan)
+                    </p>
+                    <ul className="space-y-1.5 text-sm font-medium text-text-secondary">
+                      {lighterPreview.movedTaskTexts.map((txt) => (
+                        <li key={txt}>{txt}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
+            )}
+          </AppModal>
+        )}
+      </AnimatePresence>
 
-      {phonePractice && (
-        <PhonePracticeModal
-          questions={phonePractice}
-          onCorrectAnswer={handlePhonePracticeCorrect}
-          onPracticeAgain={handleOpenPhonePractice}
-          onClose={() => setPhonePractice(null)}
-        />
-      )}
+      <AnimatePresence>
+        {phonePractice && (
+          <PhonePracticeModal
+            questions={phonePractice}
+            stream={profile.stream ?? "not-sure"}
+            level={profile.level ?? 1}
+            onCorrectAnswer={handlePhonePracticeCorrect}
+            onQuizComplete={onQuizComplete}
+            onPracticeAgain={handleOpenPhonePractice}
+            onClose={() => setPhonePractice(null)}
+          />
+        )}
+      </AnimatePresence>
 
-      {teammatePitchOpen && (
-        <TeammatePitchModal
-          hackathonTitle={sprint.matchedOpportunity.title}
-          initialPitch={buildTeammatePitch(
-            profile,
-            sprint.matchedOpportunity,
-            logs
-          )}
-          onClose={() => setTeammatePitchOpen(false)}
-        />
-      )}
-    </MotionConfig>
+      <AnimatePresence>
+        {teammatePitchOpen && (
+          <TeammatePitchModal
+            hackathonTitle={sprint.matchedOpportunity.title}
+            initialPitch={buildTeammatePitch(
+              profile,
+              sprint.matchedOpportunity,
+              logs
+            )}
+            onClose={() => setTeammatePitchOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+    </>
   );
 }

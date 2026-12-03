@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AnimatePresence } from "motion/react";
 import {
   AlertCircle,
   Check,
@@ -12,8 +13,9 @@ import {
 } from "lucide-react";
 import { LEVEL_LABELS, STREAM_META } from "@data/questions";
 import { FocusTopicSelector } from "@/components/FocusTopicSelector";
-import { ModalPortal } from "@/components/ModalPortal";
 import { Indicator } from "@/components/ui/indicator";
+import { AppModal } from "@/components/ui/modal";
+import { WeeklyHoursSlider } from "@/components/ui/weekly-hours-slider";
 import {
   createSkillCheckSession,
   IDK_OPTION_INDEX,
@@ -302,73 +304,161 @@ export function ProfileCard({
         )}
       </section>
 
-      {editOpen && (
-        <ModalPortal>
-          <div
-            className="fixed inset-0 z-50 bg-[var(--color-backdrop)] flex items-end sm:items-center justify-center p-0 sm:p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="edit-profile-title"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) closeModal();
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") closeModal();
-            }}
+      <AnimatePresence>
+        {editOpen && (
+          <AppModal
+            title={retakingCheck ? "Retake skill check" : "Edit profile"}
+            headerTone="periwinkle-soft"
+            size="md"
+            onClose={closeModal}
+            footer={
+              retakingCheck && checkSession?.currentQuestion ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setRetakingCheck(false)}
+                    className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-bg-surface text-text-secondary hover:bg-periwinkle"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={selectedOption === null}
+                    onClick={handleNextRetakeQuestion}
+                    className="btn-primary-hover flex-1 min-h-[44px] px-5 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green"
+                  >
+                    Continue
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-bg-surface text-text-primary hover:bg-periwinkle"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    form="edit-profile-form"
+                    className="btn-primary-hover flex-1 sm:flex-none min-h-[44px] px-6 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green"
+                  >
+                    Save changes
+                  </button>
+                </>
+              )
+            }
           >
-            <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-bg-surface shadow-[var(--shadow-overlay)] overflow-hidden max-h-[90vh] flex flex-col modal-enter">
-              <div className="px-6 py-4 bg-periwinkle-soft flex items-center justify-between gap-3">
-                <h2
-                  id="edit-profile-title"
-                  className="text-lg font-bold text-text-primary"
-                >
-                  {retakingCheck ? "Retake skill check" : "Edit profile"}
-                </h2>
-                <button
-                  type="button"
-                  onClick={closeModal}
-                  aria-label="Close"
-                  className="min-w-[44px] min-h-[44px] rounded-xl bg-bg-surface flex items-center justify-center text-text-secondary hover:bg-periwinkle"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+            {retakingCheck && checkSession?.currentQuestion ? (
+              <div className="space-y-5">
+                <div className="flex items-center justify-between gap-2">
+                  <Indicator
+                    kind="level"
+                    label={LEVEL_LABELS[checkSession.currentLevel]}
+                    size="sm"
+                  />
+                  <span className="text-sm font-medium text-text-muted tabular-nums">
+                    Question {checkSession.answers.length + 1} of up to 5
+                  </span>
+                </div>
 
-              {retakingCheck && checkSession?.currentQuestion ? (
-                <div className="p-6 space-y-5 overflow-y-auto">
-                  <div className="flex items-center justify-between gap-2">
-                    <Indicator
-                      kind="level"
-                      label={LEVEL_LABELS[checkSession.currentLevel]}
-                      size="sm"
-                    />
-                    <span className="text-sm font-medium text-text-muted tabular-nums">
-                      Question {checkSession.answers.length + 1} of up to 5
-                    </span>
-                  </div>
+                <p className="text-lg font-bold text-text-primary leading-snug whitespace-pre-line">
+                  {checkSession.currentQuestion.question}
+                </p>
 
-                  <p className="text-lg font-bold text-text-primary leading-snug whitespace-pre-line">
-                    {checkSession.currentQuestion.question}
-                  </p>
-
-                  <div className="space-y-2.5">
-                    {checkSession.currentQuestion.options.map((opt, idx) => {
-                      const selected = selectedOption === idx;
-                      return (
-                        <button
-                          key={opt}
-                          type="button"
-                          onClick={() => setSelectedOption(idx)}
-                          className={`w-full min-h-[52px] p-3.5 rounded-2xl text-left text-base flex items-center justify-between gap-3 ${
-                            selected
-                              ? "bg-periwinkle text-text-primary font-semibold"
-                              : "bg-slate-soft text-text-primary hover:bg-periwinkle-soft"
+                <div className="space-y-2.5">
+                  {checkSession.currentQuestion.options.map((opt, idx) => {
+                    const selected = selectedOption === idx;
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => setSelectedOption(idx)}
+                        className={`w-full min-h-[52px] p-3.5 rounded-2xl text-left text-base flex items-center justify-between gap-3 ${
+                          selected
+                            ? "bg-periwinkle text-text-primary font-semibold"
+                            : "bg-slate-soft text-text-primary hover:bg-periwinkle-soft"
+                        }`}
+                      >
+                        <span>{opt}</span>
+                        <span
+                          aria-hidden="true"
+                          className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                            selected ? "bg-teal" : "bg-bg-surface"
                           }`}
                         >
-                          <span>{opt}</span>
+                          {selected && (
+                            <span className="w-2 h-2 rounded-full bg-white" />
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOption(IDK_OPTION_INDEX)}
+                    className={`w-full min-h-[48px] p-3.5 rounded-2xl text-left text-base flex items-center justify-between gap-3 ${
+                      selectedOption === IDK_OPTION_INDEX
+                        ? "bg-aqua-soft text-text-primary font-semibold"
+                        : "bg-periwinkle-soft text-text-secondary hover:bg-periwinkle"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <HelpCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>I don&apos;t know</span>
+                    </span>
+                    {selectedOption === IDK_OPTION_INDEX && (
+                      <Check className="w-4 h-4 text-teal" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form
+                id="edit-profile-form"
+                onSubmit={handleSave}
+                className="space-y-5"
+              >
+                <label className="block space-y-1.5">
+                  <span className="text-sm font-semibold text-text-primary">
+                    Name
+                  </span>
+                  <input
+                    ref={nameInputRef}
+                    type="text"
+                    value={draftName}
+                    onChange={(e) => {
+                      setDraftName(e.target.value);
+                      if (validationError) setValidationError(null);
+                    }}
+                    className="w-full min-h-[48px] px-4 rounded-xl bg-slate-soft text-base text-text-primary focus:bg-periwinkle-soft"
+                  />
+                </label>
+
+                <div className="space-y-2">
+                  <span className="block text-sm font-semibold text-text-primary">
+                    Stream
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {STREAM_ORDER.map((id) => {
+                      const selected = draftStream === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => setDraftStream(id)}
+                          className={`min-h-[48px] px-3.5 py-2.5 rounded-xl text-left text-sm flex items-center justify-between gap-2 ${
+                            selected
+                              ? "bg-periwinkle text-text-primary font-semibold"
+                              : "bg-slate-soft text-text-secondary hover:bg-periwinkle-soft"
+                          }`}
+                        >
+                          <span>{STREAM_META[id].label}</span>
                           <span
                             aria-hidden="true"
-                            className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                            className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
                               selected ? "bg-teal" : "bg-bg-surface"
                             }`}
                           >
@@ -379,176 +469,66 @@ export function ProfileCard({
                         </button>
                       );
                     })}
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedOption(IDK_OPTION_INDEX)}
-                      className={`w-full min-h-[48px] p-3.5 rounded-2xl text-left text-base flex items-center justify-between gap-3 ${
-                        selectedOption === IDK_OPTION_INDEX
-                          ? "bg-aqua-soft text-text-primary font-semibold"
-                          : "bg-periwinkle-soft text-text-secondary hover:bg-periwinkle"
-                      }`}
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <HelpCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>I don&apos;t know</span>
-                      </span>
-                      {selectedOption === IDK_OPTION_INDEX && (
-                        <Check className="w-4 h-4 text-teal" aria-hidden="true" />
-                      )}
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setRetakingCheck(false)}
-                      className="min-h-[44px] px-4 rounded-xl text-sm font-semibold bg-slate-soft text-text-secondary hover:bg-periwinkle-soft"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      disabled={selectedOption === null}
-                      onClick={handleNextRetakeQuestion}
-                      className="flex-1 min-h-[48px] px-5 rounded-xl text-base font-semibold bg-teal text-white hover:bg-deep-green"
-                    >
-                      Continue
-                    </button>
                   </div>
                 </div>
-              ) : (
-                <form
-                  onSubmit={handleSave}
-                  className="p-6 space-y-5 overflow-y-auto"
-                >
-                  <label className="block space-y-1.5">
-                    <span className="text-sm font-semibold text-text-primary">
-                      Name
-                    </span>
-                    <input
-                      ref={nameInputRef}
-                      type="text"
-                      value={draftName}
-                      onChange={(e) => {
-                        setDraftName(e.target.value);
-                        if (validationError) setValidationError(null);
-                      }}
-                      className="w-full min-h-[48px] px-4 rounded-xl bg-slate-soft text-base text-text-primary focus:bg-periwinkle-soft focus:outline-none"
-                    />
-                  </label>
 
-                  <div className="space-y-2">
-                    <span className="block text-sm font-semibold text-text-primary">
-                      Stream
-                    </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {STREAM_ORDER.map((id) => {
-                        const selected = draftStream === id;
-                        return (
-                          <button
-                            key={id}
-                            type="button"
-                            onClick={() => setDraftStream(id)}
-                            className={`min-h-[48px] px-3.5 py-2.5 rounded-xl text-left text-sm flex items-center justify-between gap-2 ${
-                              selected
-                                ? "bg-periwinkle text-text-primary font-semibold"
-                                : "bg-slate-soft text-text-secondary hover:bg-periwinkle-soft"
-                            }`}
-                          >
-                            <span>{STREAM_META[id].label}</span>
-                            <span
-                              aria-hidden="true"
-                              className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
-                                selected ? "bg-teal" : "bg-bg-surface"
-                              }`}
-                            >
-                              {selected && (
-                                <span className="w-2 h-2 rounded-full bg-white" />
-                              )}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                <div className="pt-1">
+                  <FocusTopicSelector
+                    stream={draftStream}
+                    value={draftFocusTopic}
+                    onChange={setDraftFocusTopic}
+                    inputId="profile-focus-topic"
+                  />
+                </div>
 
-                  <div className="pt-1">
-                    <FocusTopicSelector
-                      stream={draftStream}
-                      value={draftFocusTopic}
-                      onChange={setDraftFocusTopic}
-                      inputId="profile-focus-topic"
-                    />
-                  </div>
+                <div className="rounded-2xl bg-slate-soft p-4">
+                  <WeeklyHoursSlider
+                    value={draftHours}
+                    onChange={setDraftHours}
+                    label="Weekly hours"
+                  />
+                </div>
 
-                  <label className="block space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-semibold text-text-primary">
-                        Weekly hours
-                      </span>
-                      <span className="text-sm font-bold text-teal tabular-nums">
-                        {draftHours} hrs/week
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={1}
-                      max={40}
-                      value={draftHours}
-                      onChange={(e) => setDraftHours(Number(e.target.value))}
-                      className="w-full accent-[var(--color-teal)] min-h-[44px]"
-                    />
-                  </label>
+                <label className="block space-y-1.5">
+                  <span className="text-sm font-semibold text-text-primary">
+                    Goal
+                  </span>
+                  <input
+                    type="text"
+                    value={draftGoal}
+                    onChange={(e) => setDraftGoal(e.target.value)}
+                    placeholder="e.g. Build my first real project"
+                    className="w-full min-h-[48px] px-4 rounded-xl bg-slate-soft text-base text-text-primary focus:bg-periwinkle-soft"
+                  />
+                </label>
 
-                  <label className="block space-y-1.5">
-                    <span className="text-sm font-semibold text-text-primary">
-                      Goal
-                    </span>
-                    <input
-                      type="text"
-                      value={draftGoal}
-                      onChange={(e) => setDraftGoal(e.target.value)}
-                      placeholder="e.g. Build my first real project"
-                      className="w-full min-h-[48px] px-4 rounded-xl bg-slate-soft text-base text-text-primary focus:bg-periwinkle-soft focus:outline-none"
-                    />
-                  </label>
-
-                  <div className="rounded-2xl bg-periwinkle-soft p-4 flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-text-primary">
-                      Current level: {LEVEL_LABELS[draftLevel]}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleStartRetake}
-                      className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-bg-surface text-teal hover:bg-aqua-soft"
-                    >
-                      Retake skill check
-                    </button>
-                  </div>
-
-                  {validationError && (
-                    <div
-                      role="alert"
-                      className="rounded-xl bg-urgent-bg p-3.5 flex items-center gap-2 text-sm font-medium text-urgent-ink"
-                    >
-                      <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <p>{validationError}</p>
-                    </div>
-                  )}
-
+                <div className="rounded-2xl bg-periwinkle-soft p-4 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-text-primary">
+                    Current level: {LEVEL_LABELS[draftLevel]}
+                  </p>
                   <button
-                    type="submit"
-                    className="w-full min-h-[48px] px-6 py-3 rounded-xl text-base font-semibold bg-teal text-white hover:bg-deep-green"
+                    type="button"
+                    onClick={handleStartRetake}
+                    className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-bg-surface text-teal hover:bg-aqua-soft"
                   >
-                    Save changes
+                    Retake skill check
                   </button>
-                </form>
-              )}
-            </div>
-          </div>
-        </ModalPortal>
-      )}
+                </div>
+
+                {validationError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl bg-urgent-bg p-3.5 flex items-center gap-2 text-sm font-medium text-urgent-ink"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <p>{validationError}</p>
+                  </div>
+                )}
+              </form>
+            )}
+          </AppModal>
+        )}
+      </AnimatePresence>
     </>
   );
 }

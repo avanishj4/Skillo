@@ -173,10 +173,40 @@ export interface VerificationLog {
   verifiedAt: string;
 }
 
+export interface QuizAttemptQuestion {
+  questionId: string;
+  question: string;
+  topic: string;
+  level: SkillLevel;
+  options: [string, string, string, string];
+  selectedIndex: number;
+  correctIndex: 0 | 1 | 2 | 3;
+  explanation: string;
+  correct: boolean;
+}
+
+export interface QuizAttempt {
+  id: string;
+  date: string;
+  level: SkillLevel;
+  topicLabel: string;
+  score: number;
+  total: number;
+  durationMs: number;
+  missedQuestions: QuizAttemptQuestion[];
+  questions: QuizAttemptQuestion[];
+}
+
+export interface QuizHistoryStore {
+  version: 1;
+  attempts: QuizAttempt[];
+}
+
 export interface CompassState {
   profile: StudentProfile | null;
   sprint: WeeklySprint | null;
   logs: VerificationLog[];
+  quizHistory?: QuizHistoryStore;
 }
 
 export interface ProbeQuestion {

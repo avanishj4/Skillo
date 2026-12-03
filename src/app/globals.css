@@ -67,18 +67,19 @@
   --radius-md: 16px;
   --radius-lg: 22px;
   --radius-full: 9999px;
-  --shadow-overlay: 0 20px 50px -12px rgba(13, 38, 34, 0.18), 0 4px 16px -4px rgba(13, 38, 34, 0.08);
-  --shadow-card: 0 10px 30px -12px rgba(13, 38, 34, 0.12);
+  --shadow-overlay: 0 18px 40px -12px rgba(13, 38, 34, 0.16);
+  --shadow-card: 0 8px 20px -10px rgba(13, 38, 34, 0.1);
 
-  /* Emil Kowalski Motion Curves */
-  --duration-fast: 140ms;
+  /* Shared Motion Curves (enter / exit / UI / spring) */
+  --duration-fast: 160ms;
   --duration-tab: 200ms;
   --duration-base: 240ms;
   --duration-slow: 320ms;
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --ease-enter: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.2, 1.12, 0.32, 1);
 }
 
 @theme inline {
@@ -220,6 +221,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 200px;
+}
+
 /* Entrances & Staggers (transform + opacity only) */
 @keyframes fadeSlideIn {
   from {
@@ -274,39 +280,51 @@
   animation: checkDraw var(--duration-fast) var(--ease-out) both;
 }
 
-@keyframes shakeError {
-  0%, 100% {
-    transform: translateX(0);
+/* Smooth quiz state crossfade (transform + opacity only, no shake/bounce) */
+@keyframes explanationSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
-  25% {
-    transform: translateX(-5px);
-  }
-  50% {
-    transform: translateX(5px);
-  }
-  75% {
-    transform: translateX(-3px);
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-@keyframes correctPulse {
+.explanation-enter {
+  animation: explanationSlideIn 220ms var(--ease-enter) both;
+}
+
+/* Weekly hours slider max celebration (restrained, transform + opacity, < 600ms) */
+@keyframes sliderAquaGlow {
   0% {
-    transform: scale(0.98);
-  }
-  50% {
-    transform: scale(1.015);
+    opacity: 0.9;
+    transform: scale(0.96);
   }
   100% {
-    transform: scale(1);
+    opacity: 0;
+    transform: scale(1.16);
   }
 }
 
-.shake-error {
-  animation: shakeError 260ms var(--ease-out) both;
+@keyframes sliderParticleBurst {
+  0% {
+    opacity: 0.95;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--px, 0px), var(--py, -18px), 0) scale(0.5);
+  }
 }
 
-.correct-pulse {
-  animation: correctPulse 240ms var(--ease-out) both;
+.slider-max-glow {
+  animation: sliderAquaGlow 520ms var(--ease-enter) forwards;
+}
+
+.slider-max-particle {
+  animation: sliderParticleBurst 520ms var(--ease-enter) forwards;
 }
 
 .spinner-fast {
@@ -449,9 +467,59 @@
   touch-action: pan-y;
 }
 
-.fd__card {
+.fd__slot {
   position: absolute;
   inset: 0;
+  transform-origin: 50% 92%;
+  transform:
+    translate3d(calc(var(--i, 0) * var(--fd-rest-x)), calc(var(--i, 0) * var(--fd-rest-y)), 0)
+    rotate(var(--r, 0deg));
+  transition: transform 220ms var(--ease-exit);
+}
+
+.fd[data-animating="true"] .fd__slot {
+  will-change: transform;
+}
+
+.fd[data-open="true"] .fd__slot {
+  transform:
+    translate3d(
+      calc(var(--f, 0) * var(--fd-arc-x)),
+      calc(var(--f, 0) * var(--f, 0) * var(--fd-arc-y) * 2),
+      0
+    )
+    rotate(calc(var(--f, 0) * -1 * var(--fd-arc-rot)));
+  transition: transform 280ms var(--ease-enter);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fd[data-open="true"] .fd__slot[data-over="true"] {
+    transform:
+      translate3d(
+        calc(var(--f, 0) * var(--fd-arc-x)),
+        calc(var(--f, 0) * var(--f, 0) * var(--fd-arc-y) * 2 - 14px),
+        0
+      )
+      rotate(calc(var(--f, 0) * -1 * var(--fd-arc-rot)))
+      scale(1.02);
+  }
+}
+
+.fd__slot[data-lift="true"] {
+  transform:
+    translate3d(0, -44px, 0)
+    rotate(-2deg)
+    scale(1.03) !important;
+  transition: transform 360ms var(--ease-spring) !important;
+}
+
+.fd__slot[data-settling="true"] {
+  transition: transform 360ms var(--ease-spring) !important;
+}
+
+.fd__card {
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -461,46 +529,8 @@
   background: var(--tint, var(--color-periwinkle));
   color: var(--fd-ink, var(--color-text-primary));
   box-shadow: var(--shadow-card);
-  transform-origin: 50% 92%;
-  transform:
-    translate3d(calc(var(--i, 0) * var(--fd-rest-x)), calc(var(--i, 0) * var(--fd-rest-y)), 0)
-    rotate(var(--r, 0deg));
-  transition:
-    transform 360ms var(--ease-out),
-    box-shadow 240ms var(--ease-out),
-    opacity 200ms var(--ease-out);
-}
-
-.fd[data-open="true"] .fd__card {
-  transform:
-    translate3d(
-      calc(var(--f, 0) * var(--fd-arc-x)),
-      calc(var(--f, 0) * var(--f, 0) * var(--fd-arc-y) * 2),
-      0
-    )
-    rotate(calc(var(--f, 0) * -1 * var(--fd-arc-rot)));
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .fd[data-open="true"] .fd__card[data-over="true"] {
-    transform:
-      translate3d(
-        calc(var(--f, 0) * var(--fd-arc-x)),
-        calc(var(--f, 0) * var(--f, 0) * var(--fd-arc-y) * 2 - 14px),
-        0
-      )
-      rotate(calc(var(--f, 0) * -1 * var(--fd-arc-rot)))
-      scale(1.02);
-    box-shadow: var(--shadow-overlay);
-  }
-}
-
-.fd__card[data-lift="true"] {
-  transform:
-    translate3d(0, -44px, 0)
-    rotate(-2deg)
-    scale(1.03) !important;
-  box-shadow: var(--shadow-overlay);
+  backface-visibility: hidden;
+  transition: opacity 180ms var(--ease-enter);
 }
 
 .fd__art {
@@ -515,8 +545,16 @@
   flex: 1;
   flex-direction: column;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   padding: 20px 24px 24px;
+}
+
+.fd__card[data-has-action="true"] .fd__body {
+  padding-bottom: 58px;
+}
+
+.fd__card[data-has-action="true"] .fd__blurb {
+  -webkit-line-clamp: 2;
 }
 
 .fd__meta {
@@ -598,23 +636,30 @@
   .modal-enter,
   .diff-stagger-item,
   .check-pop,
-  .shake-error,
-  .correct-pulse {
+  .explanation-enter {
     animation: fadeOnly var(--duration-fast) linear both;
   }
 
+  .fd__slot,
   .fd__card,
   .nav-pill-track {
-    transition: opacity 150ms linear;
+    transition: opacity 150ms linear !important;
   }
 
   .landing-line-draw,
   .landing-fan-left,
   .landing-fan-right,
-  .landing-check-tick {
+  .landing-check-tick,
+  .slider-max-glow,
+  .slider-max-particle {
     animation: none;
     transform: none;
     opacity: 1;
+  }
+
+  .slider-max-glow,
+  .slider-max-particle {
+    display: none;
   }
 
   .logo-flip-card {

@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, MotionConfig } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import {
   AlertCircle,
   Bookmark,
@@ -13,19 +14,13 @@ import {
   Loader2,
   Plus,
   RefreshCw,
-  Undo2,
-  X,
+  Users,
 } from "lucide-react";
 import hackathonsCache from "@data/hackathons-cache.json";
 import internshipsCache from "@data/internships-cache.json";
-import {
-  DeckDetailModal,
-  type DeckDetailData,
-} from "@/components/DeckDetailModal";
-import { ModalPortal } from "@/components/ModalPortal";
-import { TeammatePitchModal } from "@/components/TeammatePitchModal";
 import { Badge } from "@/components/ui/badge";
 import { Indicator } from "@/components/ui/indicator";
+import { AppModal } from "@/components/ui/modal";
 import { useCompass } from "@/components/CompassProvider";
 import {
   buildTeammatePitch,
@@ -47,6 +42,26 @@ import type {
   VerificationLog,
   WeeklySprint,
 } from "@/lib/types";
+
+const OpportunityCarousel = dynamic(
+  () =>
+    import("@/components/OpportunityCarousel").then(
+      (m) => m.OpportunityCarousel
+    ),
+  {
+    loading: () => (
+      <div className="h-[360px] rounded-3xl bg-bg-surface animate-pulse" />
+    ),
+  }
+);
+
+const TeammatePitchModal = dynamic(
+  () =>
+    import("@/components/TeammatePitchModal").then(
+      (m) => m.TeammatePitchModal
+    ),
+  { ssr: false }
+);
 
 interface OpportunitiesViewProps {
   profile: StudentProfile;
@@ -70,8 +85,6 @@ export function OpportunitiesView({
     addCustomOpportunity,
     handlePinOpportunity,
     applySprintModification,
-    undoLastSprintModification,
-    sprintUndoLabel,
   } = useCompass();
 
   const [section, setSection] = useState<OpportunityType>("hackathon");
@@ -98,7 +111,7 @@ export function OpportunitiesView({
     [savedOpportunities]
   );
 
-  const allItems = useMemo(() => {
+  const allCatalogItems = useMemo(() => {
     const hackBase = (hackathonsCache as MatchedOpportunity[]).map((h) => ({
       ...h,
       type: "hackathon" as const,
@@ -107,8 +120,11 @@ export function OpportunitiesView({
       ...i,
       type: "internship" as const,
     }));
-    const merged = [...customOpportunities, ...hackBase, ...internBase];
-    return merged
+    return [...customOpportunities, ...hackBase, ...internBase];
+  }, [customOpportunities]);
+
+  const allItems = useMemo(() => {
+    return allCatalogItems
       .filter((item) => (item.type ?? "hackathon") === section)
       .sort((a, b) => {
         if (sortBy === "closing-soon") {
@@ -118,13 +134,25 @@ export function OpportunitiesView({
         }
         return b.readinessPct - a.readinessPct;
       });
-  }, [customOpportunities, section, sortBy]);
+  }, [allCatalogItems, section, sortBy]);
 
-  function cycleSaveStatus(
-    e: React.MouseEvent,
-    opp: MatchedOpportunity
-  ) {
-    e.stopPropagation();
+  const savedItemsList = useMemo(() => {
+    return savedOpportunities
+      .map((entry) => {
+        const opp = allCatalogItems.find((item) => item.id === entry.id);
+        return opp ? { opp, entry } : null;
+      })
+      .filter(
+        (
+          row
+        ): row is {
+          opp: MatchedOpportunity;
+          entry: (typeof savedOpportunities)[number];
+        } => row !== null
+      );
+  }, [allCatalogItems, savedOpportunities]);
+
+  function cycleSaveStatus(opp: MatchedOpportunity) {
     const oppType = opp.type ?? section;
     const current = savedById.get(opp.id)?.status;
     if (!current) {
@@ -200,591 +228,536 @@ export function OpportunitiesView({
     }
   }
 
-  const selectedDetailData: DeckDetailData | null = useMemo(() => {
-    if (!selectedOpp) return null;
-    const oppType = selectedOpp.type ?? section;
-    const currentStatus = savedById.get(selectedOpp.id)?.status;
-    const checklistRows = (selectedOpp.checklist ?? []).map((c) => ({
-      id: c.id,
-      section: "hackathon" as const,
-      text: c.text,
-      done: c.done,
-      estMinutes: c.estMinutes,
-    }));
-
-    return {
-      id: selectedOpp.id,
-      badgeLabel: selectedOpp.platform,
-      badgeTone: oppType === "internship" ? "teal" : "aqua",
-      headerBg: oppType === "internship" ? "bg-teal-soft" : "bg-aqua-soft",
-      title: selectedOpp.title,
-      objective: selectedOpp.fitReason,
-      checklist:
-        checklistRows.length > 0
-          ? checklistRows
-          : [
-              {
-                id: `${selectedOpp.id}-prep`,
-                section: "hackathon",
-                text:
-                  selectedOpp.whatToPrepare ||
-                  `Review requirements and prepare your ${oppType} submission.`,
-                done:
-                  currentStatus === "prepared" || currentStatus === "applied",
-              },
-            ],
-      whatYouLearn:
-        selectedOpp.requiredSkills && selectedOpp.requiredSkills.length > 0
-          ? selectedOpp.requiredSkills
-          : [
-              selectedOpp.whoFor || "Hands-on shipping and portfolio proof",
-              selectedOpp.whatToPrepare || "Clear project documentation",
-            ],
-      estimatedTime: formatDeadlineLabel(selectedOpp.deadline),
-      resources: [{ label: "Apply / Open link", url: selectedOpp.url }],
-      isCompleted: currentStatus === "prepared" || currentStatus === "applied",
-      secondaryAction:
-        oppType === "hackathon"
-          ? {
-              label: "Find teammates",
-              onClick: () => {
-                setSelectedOpp(null);
-                setPitchOpp(selectedOpp);
-              },
-            }
-          : {
-              label: "Add prep hours",
-              onClick: () => {
-                setSelectedOpp(null);
-                setPendingPreview(previewAddPrepHours(sprint, selectedOpp));
-              },
-            },
-    };
-  }, [savedById, section, selectedOpp, sprint]);
+  const selectedOppType = selectedOpp ? (selectedOpp.type ?? section) : section;
+  const selectedSavedStatus = selectedOpp
+    ? savedById.get(selectedOpp.id)?.status
+    : undefined;
+  const selectedIsPinned =
+    selectedOpp?.id === sprint.matchedOpportunity.id;
 
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="space-y-6">
-        {/* Header + Segmented Control + Add Opportunity */}
-        <div className="rounded-3xl bg-bg-surface p-6 sm:p-7 space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-1">
-              <h1 className="text-[length:var(--text-h1)] font-bold text-text-primary leading-[1.15] tracking-[-0.02em]">
-                Opportunities
-              </h1>
-              <p className="text-[17px] text-text-secondary">
-                Explore beginner-friendly hackathons and student internships matched to your level.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setAddModalOpen(true)}
-              className="btn-primary-hover min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center gap-2 shrink-0"
-            >
-              <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
-              <span>Add opportunity</span>
-            </button>
+    <div className="space-y-8">
+      {/* Header + Segmented Control + Add Opportunity */}
+      <div className="rounded-3xl bg-bg-surface p-6 sm:p-7 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-[length:var(--text-h1)] font-bold text-text-primary leading-[1.15] tracking-[-0.02em]">
+              Opportunities
+            </h1>
+            <p className="text-[17px] text-text-secondary">
+              Explore hackathons and student internships matched to your level.
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            {/* Segmented control: Hackathons | Internships */}
-            <div
-              role="tablist"
-              aria-label="Opportunity category"
-              className="relative grid grid-cols-2 w-full sm:w-[300px] rounded-2xl bg-slate-soft p-1"
-            >
-              <div
-                aria-hidden="true"
-                className="nav-pill-track pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-xl bg-teal"
-                style={{
-                  transform:
-                    section === "hackathon"
-                      ? "translateX(0%)"
-                      : "translateX(100%)",
-                }}
-              />
-              {(
-                [
-                  { id: "hackathon", label: "Hackathons" },
-                  { id: "internship", label: "Internships" },
-                ] as const
-              ).map((tab) => {
-                const active = section === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setSection(tab.id)}
-                    className={`relative z-10 min-h-[44px] px-4 rounded-xl text-sm font-semibold transition-colors duration-[var(--duration-tab)] ${
-                      active
-                        ? "text-white"
-                        : "text-text-secondary hover:text-text-primary"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center gap-2">
-              {(
-                [
-                  { id: "best-match", label: "Best match" },
-                  { id: "closing-soon", label: "Closing soon" },
-                ] as const
-              ).map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  aria-pressed={sortBy === s.id}
-                  onClick={() => setSortBy(s.id)}
-                  className={`min-h-[44px] px-4 py-2 rounded-full text-sm font-semibold transition-colors duration-[var(--duration-fast)] ${
-                    sortBy === s.id
-                      ? "bg-periwinkle text-text-primary"
-                      : "bg-slate-soft text-text-secondary hover:bg-periwinkle-soft"
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => setAddModalOpen(true)}
+            className="btn-primary-hover min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center gap-2 shrink-0"
+          >
+            <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+            <span>Add opportunity</span>
+          </button>
         </div>
 
-        {/* Undo banner after internship plan modification */}
-        {sprintUndoLabel && (
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          {/* Segmented control: Hackathons | Internships */}
           <div
-            role="status"
-            className="rounded-3xl bg-deep-green-soft p-5 flex flex-wrap items-center justify-between gap-3 verify-pop"
+            role="tablist"
+            aria-label="Opportunity category"
+            className="relative grid grid-cols-2 w-full sm:w-[300px] rounded-2xl bg-slate-soft p-1"
           >
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Badge tone="deep-green" size="sm">
-                Plan updated
-              </Badge>
-              <p className="text-[16px] font-semibold text-text-primary">
-                {sprintUndoLabel}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={undoLastSprintModification}
-                className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-bg-surface text-text-primary hover:bg-periwinkle-soft inline-flex items-center gap-1.5"
-              >
-                <Undo2 className="w-4 h-4 text-teal" strokeWidth={1.75} aria-hidden="true" />
-                <span>Undo</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => router.push("/")}
-                className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green"
-              >
-                View This week
-              </button>
-            </div>
+            <div
+              aria-hidden="true"
+              className="nav-pill-track pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-xl bg-teal"
+              style={{
+                transform:
+                  section === "hackathon"
+                    ? "translateX(0%)"
+                    : "translateX(100%)",
+              }}
+            />
+            {(
+              [
+                { id: "hackathon", label: "Hackathons" },
+                { id: "internship", label: "Internships" },
+              ] as const
+            ).map((tab) => {
+              const active = section === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSection(tab.id)}
+                  className={`relative z-10 min-h-[44px] px-4 rounded-xl text-sm font-semibold transition-colors duration-[var(--duration-tab)] ${
+                    active
+                      ? "text-white"
+                      : "text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
-        )}
 
-        {/* Cards Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {allItems.map((opp) => {
-            const oppType = opp.type ?? section;
-            const isPinned = opp.id === sprint.matchedOpportunity.id;
-            const savedEntry = savedById.get(opp.id);
-            const urgent = isUrgentDeadline(opp.deadline);
-            const fit = computeHackathonFit(opp, profile);
-
-            return (
-              <article
-                key={opp.id}
-                onClick={() => setSelectedOpp(opp)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setSelectedOpp(opp);
-                  }
-                }}
-                className={`card-hover cursor-pointer rounded-3xl p-6 space-y-5 transition-colors duration-[var(--duration-fast)] flex flex-col justify-between ${
-                  isPinned ? "bg-aqua-soft" : "bg-bg-surface"
+          <div className="flex items-center gap-2">
+            {(
+              [
+                { id: "best-match", label: "Best match" },
+                { id: "closing-soon", label: "Closing soon" },
+              ] as const
+            ).map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                aria-pressed={sortBy === s.id}
+                onClick={() => setSortBy(s.id)}
+                className={`min-h-[44px] px-4 py-2 rounded-full text-sm font-semibold transition-colors duration-[var(--duration-fast)] ${
+                  sortBy === s.id
+                    ? "bg-periwinkle text-text-primary"
+                    : "bg-slate-soft text-text-secondary hover:bg-periwinkle-soft"
                 }`}
               >
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone="periwinkle-soft" size="sm">
-                        {opp.platform}
-                      </Badge>
-                      <Indicator
-                        kind="deadline"
-                        tone={urgent ? "urgent" : "slate-soft"}
-                        label={formatDeadlineLabel(opp.deadline)}
-                        size="sm"
-                      />
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {isPinned && (
-                        <Badge tone="teal" size="sm">
-                          In this week
-                        </Badge>
-                      )}
-                      <Indicator
-                        kind="status"
-                        tone="periwinkle"
-                        label={
-                          oppType === "internship"
-                            ? `${opp.readinessPct}% match`
-                            : fit.label
-                        }
-                        size="sm"
-                      />
-                    </div>
-                  </div>
-
-                  <h2 className="text-[length:var(--text-h2)] font-bold text-text-primary leading-snug">
-                    {opp.title}
-                  </h2>
-
-                  <p className="text-[16px] text-text-secondary leading-relaxed">
-                    {opp.fitReason}
-                  </p>
-                </div>
-
-                <div className="space-y-3 pt-1">
-                  {oppType === "internship" && (
-                    <div
-                      className="flex flex-wrap gap-2"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPendingPreview(previewAddPrepHours(sprint, opp))
-                        }
-                        className="min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-semibold bg-periwinkle-soft text-text-primary hover:bg-periwinkle inline-flex items-center gap-1.5"
-                      >
-                        <Clock className="w-4 h-4 text-teal" strokeWidth={1.75} aria-hidden="true" />
-                        <span>Add extra prep hours</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPendingPreview(
-                            previewSwitchLearningToPrep(sprint, opp)
-                          )
-                        }
-                        className="min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-semibold bg-teal-soft text-text-primary hover:bg-periwinkle-soft inline-flex items-center gap-1.5"
-                      >
-                        <RefreshCw className="w-4 h-4 text-teal" strokeWidth={1.75} aria-hidden="true" />
-                        <span>Switch current learning to internship prep</span>
-                      </button>
-                    </div>
-                  )}
-
-                  <div
-                    className="flex flex-wrap items-center justify-between gap-2.5"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <a
-                        href={opp.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center gap-1.5"
-                      >
-                        <span>Apply</span>
-                        <ExternalLink className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                      </a>
-
-                      <button
-                        type="button"
-                        onClick={(e) => cycleSaveStatus(e, opp)}
-                        className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 ${
-                          savedEntry?.status === "applied" ||
-                          savedEntry?.status === "prepared"
-                            ? "bg-deep-green-soft text-text-primary"
-                            : savedEntry?.status === "saved"
-                              ? "bg-periwinkle text-text-primary"
-                              : "bg-slate-soft text-text-secondary hover:bg-periwinkle-soft"
-                        }`}
-                      >
-                        <Bookmark
-                          className={`w-4 h-4 ${
-                            savedEntry ? "fill-current text-teal" : ""
-                          }`}
-                          strokeWidth={1.75}
-                          aria-hidden="true"
-                        />
-                        <span>{statusLabel(savedEntry?.status)}</span>
-                      </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={isPinned}
-                      onClick={() => {
-                        handlePinOpportunity(opp);
-                        router.push("/");
-                      }}
-                      className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 ${
-                        isPinned
-                          ? "bg-deep-green-soft text-text-primary"
-                          : "bg-slate-soft text-text-primary hover:bg-periwinkle-soft"
-                      }`}
-                    >
-                      {isPinned ? (
-                        <>
-                          <Check className="w-4 h-4 text-deep-green" strokeWidth={2} aria-hidden="true" />
-                          <span>Pinned</span>
-                        </>
-                      ) : (
-                        <>
-                          <Plus className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                          <span>Pin to week</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+                {s.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Expandable Detail Window */}
-      <AnimatePresence>
-        {selectedDetailData && selectedOpp && (
-          <DeckDetailModal
-            key={selectedDetailData.id}
-            data={selectedDetailData}
-            onClose={() => setSelectedOpp(null)}
-            onToggleItem={() => {
-              const oppType = selectedOpp.type ?? section;
-              const current = savedById.get(selectedOpp.id)?.status;
-              setOpportunityStatus(
-                selectedOpp.id,
-                oppType,
-                current === "prepared" ? "saved" : "prepared"
-              );
-            }}
-            onComplete={() => {
-              const oppType = selectedOpp.type ?? section;
-              setOpportunityStatus(selectedOpp.id, oppType, "prepared");
-              setSelectedOpp(null);
-            }}
-          />
-        )}
-      </AnimatePresence>
+      {/* 3D Carousel */}
+      <OpportunityCarousel
+        items={allItems}
+        section={section}
+        profile={profile}
+        pinnedId={sprint.matchedOpportunity.id}
+        onOpenDetail={(opp) => setSelectedOpp(opp)}
+      />
 
-      {/* Preview & Confirm Plan Change Modal */}
-      {pendingPreview && (
-        <ModalPortal>
-          <div
-            className="fixed inset-0 z-50 bg-[var(--color-backdrop)] flex items-end sm:items-center justify-center p-0 sm:p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="preview-plan-title"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setPendingPreview(null);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setPendingPreview(null);
-            }}
-          >
-            <div className="modal-enter w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-bg-surface shadow-[var(--shadow-overlay)] overflow-hidden">
-              <div className="px-6 py-5 bg-periwinkle-soft flex items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <Badge tone="teal" size="sm">
-                    Preview change
+      {/* Saved Items Row */}
+      <section aria-label="Saved opportunities" className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[length:var(--text-h2)] font-bold text-text-primary">
+            Saved items
+          </h2>
+          <Indicator
+            kind="progress"
+            tone="slate-soft"
+            label={`${savedItemsList.length} saved`}
+            size="sm"
+          />
+        </div>
+
+        {savedItemsList.length === 0 ? (
+          <div className="rounded-3xl bg-bg-surface p-6 text-[16px] text-text-secondary">
+            No saved opportunities yet. Open any card above to save, prepare, or pin it to your week.
+          </div>
+        ) : (
+          <div className="flex gap-4 overflow-x-auto pb-2">
+            {savedItemsList.map(({ opp, entry }) => {
+              const urgent = isUrgentDeadline(opp.deadline);
+              return (
+                <button
+                  key={opp.id}
+                  type="button"
+                  onClick={() => setSelectedOpp(opp)}
+                  className="cv-auto min-w-[240px] max-w-[280px] shrink-0 rounded-2xl bg-bg-surface hover:bg-periwinkle-soft p-4 text-left space-y-2.5 transition-colors duration-[var(--duration-fast)]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-text-muted truncate">
+                      {opp.platform}
+                    </span>
+                    <Badge
+                      tone={
+                        entry.status === "applied" || entry.status === "prepared"
+                          ? "deep-green-soft"
+                          : "periwinkle-soft"
+                      }
+                      size="sm"
+                    >
+                      {statusLabel(entry.status)}
+                    </Badge>
+                  </div>
+                  <p className="text-[16px] font-bold text-text-primary line-clamp-2 leading-snug">
+                    {opp.title}
+                  </p>
+                  <Badge tone={urgent ? "urgent" : "slate-soft"} size="sm">
+                    {formatDeadlineLabel(opp.deadline)}
                   </Badge>
-                  <h2
-                    id="preview-plan-title"
-                    className="text-xl font-bold text-text-primary leading-snug"
-                  >
-                    {pendingPreview.title}
-                  </h2>
-                </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Opportunity Detail Window (shared AppModal) */}
+      <AnimatePresence>
+        {selectedOpp && (
+          <AppModal
+            title={selectedOpp.title}
+            subtitle={selectedOpp.platform}
+            headerTone={
+              selectedOppType === "internship" ? "teal-soft" : "aqua-soft"
+            }
+            size="lg"
+            headerMeta={
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  tone={selectedOppType === "internship" ? "teal" : "aqua"}
+                  size="sm"
+                >
+                  {selectedOpp.platform}
+                </Badge>
+                <Indicator
+                  kind="deadline"
+                  tone={
+                    isUrgentDeadline(selectedOpp.deadline)
+                      ? "urgent"
+                      : "slate-soft"
+                  }
+                  label={formatDeadlineLabel(selectedOpp.deadline)}
+                  size="sm"
+                />
+                <Indicator
+                  kind="status"
+                  tone="periwinkle-soft"
+                  label={
+                    selectedOppType === "internship"
+                      ? `${selectedOpp.readinessPct}% match`
+                      : computeHackathonFit(selectedOpp, profile).label
+                  }
+                  size="sm"
+                />
+              </div>
+            }
+            onClose={() => setSelectedOpp(null)}
+            footer={
+              <>
                 <button
                   type="button"
-                  onClick={() => setPendingPreview(null)}
-                  aria-label="Close preview"
-                  className="min-w-[44px] min-h-[44px] rounded-xl bg-bg-surface flex items-center justify-center text-text-primary hover:bg-periwinkle"
+                  onClick={() => cycleSaveStatus(selectedOpp)}
+                  className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 ${
+                    selectedSavedStatus === "applied" ||
+                    selectedSavedStatus === "prepared"
+                      ? "bg-deep-green-soft text-text-primary"
+                      : selectedSavedStatus === "saved"
+                        ? "bg-periwinkle text-text-primary"
+                        : "bg-bg-surface text-text-primary hover:bg-periwinkle"
+                  }`}
                 >
-                  <X className="w-5 h-5" strokeWidth={1.75} />
+                  <Bookmark
+                    className={`w-4 h-4 ${
+                      selectedSavedStatus ? "fill-current text-teal" : ""
+                    }`}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>{statusLabel(selectedSavedStatus)}</span>
                 </button>
-              </div>
 
-              <div className="p-6 space-y-5">
-                <p className="text-[16px] text-text-secondary leading-relaxed">
-                  {pendingPreview.summary}
-                </p>
+                <button
+                  type="button"
+                  disabled={selectedIsPinned}
+                  onClick={() => {
+                    handlePinOpportunity(selectedOpp);
+                    setSelectedOpp(null);
+                    router.push("/");
+                  }}
+                  className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 ${
+                    selectedIsPinned
+                      ? "bg-deep-green-soft text-text-primary"
+                      : "bg-bg-surface text-text-primary hover:bg-periwinkle"
+                  }`}
+                >
+                  {selectedIsPinned ? (
+                    <>
+                      <Check className="w-4 h-4 text-deep-green" strokeWidth={2} aria-hidden="true" />
+                      <span>Pinned</span>
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Pin to week</span>
+                    </>
+                  )}
+                </button>
 
-                <ul className="space-y-2">
-                  {pendingPreview.changes.map((line) => (
-                    <li
-                      key={line}
-                      className="rounded-2xl bg-slate-soft px-4 py-3 text-sm font-medium text-text-primary"
-                    >
-                      {line}
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="flex items-center justify-end gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setPendingPreview(null)}
-                    className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-slate-soft text-text-primary hover:bg-periwinkle-soft"
-                  >
-                    Cancel
-                  </button>
+                {selectedOppType === "hackathon" && (
                   <button
                     type="button"
                     onClick={() => {
-                      applySprintModification(
-                        pendingPreview.nextSprint,
-                        pendingPreview.title
-                      );
-                      setPendingPreview(null);
+                      const opp = selectedOpp;
+                      setSelectedOpp(null);
+                      setPitchOpp(opp);
                     }}
-                    className="btn-primary-hover min-h-[44px] px-5 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green"
+                    className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-bg-surface text-text-primary hover:bg-periwinkle inline-flex items-center gap-1.5"
                   >
-                    Confirm change
+                    <Users className="w-4 h-4 text-teal" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Find a teammate</span>
+                  </button>
+                )}
+
+                <a
+                  href={selectedOpp.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-primary-hover flex-1 sm:flex-none min-h-[44px] px-5 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-1.5"
+                >
+                  <span>Apply</span>
+                  <ExternalLink className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                </a>
+              </>
+            }
+          >
+            <section className="space-y-1.5">
+              <h3 className="text-sm font-bold text-text-muted">Why it fits</h3>
+              <p className="text-[17px] text-text-secondary leading-relaxed">
+                {selectedOpp.fitReason}
+              </p>
+            </section>
+
+            {selectedOpp.whoFor && (
+              <section className="rounded-2xl bg-slate-soft p-4 space-y-1">
+                <h3 className="text-sm font-bold text-text-primary">Who it is for</h3>
+                <p className="text-[16px] text-text-secondary leading-relaxed">
+                  {selectedOpp.whoFor}
+                </p>
+              </section>
+            )}
+
+            {selectedOpp.requiredSkills && selectedOpp.requiredSkills.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="text-sm font-bold text-text-muted">
+                  Skills &amp; prep focus
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {selectedOpp.requiredSkills.map((skill) => (
+                    <Badge key={skill} tone="periwinkle-soft" size="sm">
+                      {skill}
+                    </Badge>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {selectedOpp.whatToPrepare && (
+              <section className="rounded-2xl bg-periwinkle-soft p-4 space-y-1">
+                <h3 className="text-sm font-bold text-text-primary">
+                  What to prepare
+                </h3>
+                <p className="text-[16px] text-text-secondary leading-relaxed">
+                  {selectedOpp.whatToPrepare}
+                </p>
+              </section>
+            )}
+
+            {selectedOppType === "internship" && (
+              <section className="rounded-2xl bg-teal-soft p-4 space-y-3">
+                <h3 className="text-sm font-bold text-text-primary">
+                  Adjust your weekly plan
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const opp = selectedOpp;
+                      setSelectedOpp(null);
+                      setPendingPreview(previewAddPrepHours(sprint, opp));
+                    }}
+                    className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-bg-surface text-text-primary hover:bg-periwinkle inline-flex items-center gap-1.5"
+                  >
+                    <Clock className="w-4 h-4 text-teal" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Add extra prep hours</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const opp = selectedOpp;
+                      setSelectedOpp(null);
+                      setPendingPreview(previewSwitchLearningToPrep(sprint, opp));
+                    }}
+                    className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-bg-surface text-text-primary hover:bg-periwinkle inline-flex items-center gap-1.5"
+                  >
+                    <RefreshCw className="w-4 h-4 text-teal" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Switch learning to internship prep</span>
                   </button>
                 </div>
-              </div>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
+              </section>
+            )}
+          </AppModal>
+        )}
+      </AnimatePresence>
 
-      {/* Add Any Opportunity Modal (paste text or upload screenshot) */}
-      {addModalOpen && (
-        <ModalPortal>
-          <div
-            className="fixed inset-0 z-50 bg-[var(--color-backdrop)] flex items-end sm:items-center justify-center p-0 sm:p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="add-opp-title"
-            onClick={(e) => {
-              if (e.target === e.currentTarget && !isExtracting) {
-                setAddModalOpen(false);
-              }
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && !isExtracting) setAddModalOpen(false);
-            }}
-          >
-            <div className="modal-enter w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-bg-surface shadow-[var(--shadow-overlay)] overflow-hidden">
-              <div className="px-6 py-5 bg-periwinkle-soft flex items-center justify-between gap-3">
-                <h2
-                  id="add-opp-title"
-                  className="text-xl font-bold text-text-primary"
+      {/* Preview & Confirm Plan Change Modal (shared AppModal) */}
+      <AnimatePresence>
+        {pendingPreview && (
+          <AppModal
+            title={pendingPreview.title}
+            headerTone="periwinkle-soft"
+            size="md"
+            headerMeta={
+              <Badge tone="teal" size="sm">
+                Preview change
+              </Badge>
+            }
+            onClose={() => setPendingPreview(null)}
+            footer={
+              <>
+                <button
+                  type="button"
+                  onClick={() => setPendingPreview(null)}
+                  className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-bg-surface text-text-primary hover:bg-periwinkle"
                 >
-                  Add any opportunity
-                </h2>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    applySprintModification(
+                      pendingPreview.nextSprint,
+                      pendingPreview.title
+                    );
+                    setPendingPreview(null);
+                  }}
+                  className="btn-primary-hover min-h-[44px] px-5 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green"
+                >
+                  Confirm change
+                </button>
+              </>
+            }
+          >
+            <p className="text-[16px] text-text-secondary leading-relaxed">
+              {pendingPreview.summary}
+            </p>
+
+            <ul className="space-y-2">
+              {pendingPreview.changes.map((line) => (
+                <li
+                  key={line}
+                  className="rounded-2xl bg-slate-soft px-4 py-3 text-sm font-medium text-text-primary"
+                >
+                  {line}
+                </li>
+              ))}
+            </ul>
+          </AppModal>
+        )}
+      </AnimatePresence>
+
+      {/* Add Any Opportunity Modal (shared AppModal) */}
+      <AnimatePresence>
+        {addModalOpen && (
+          <AppModal
+            title="Add any opportunity"
+            headerTone="periwinkle-soft"
+            size="md"
+            closeDisabled={isExtracting}
+            onClose={() => setAddModalOpen(false)}
+            footer={
+              <>
                 <button
                   type="button"
                   disabled={isExtracting}
                   onClick={() => setAddModalOpen(false)}
-                  aria-label="Close"
-                  className="min-w-[44px] min-h-[44px] rounded-xl bg-bg-surface flex items-center justify-center text-text-primary hover:bg-periwinkle"
+                  className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-bg-surface text-text-primary hover:bg-periwinkle"
                 >
-                  <X className="w-5 h-5" strokeWidth={1.75} />
+                  Cancel
                 </button>
-              </div>
-
-              <form onSubmit={handleExtractSubmit} className="p-6 space-y-5">
-                <p className="text-[16px] text-text-secondary">
-                  Paste a hackathon or internship post, or upload a screenshot. Skillo extracts the details for you.
-                </p>
-
-                <label className="block space-y-2">
-                  <span className="text-sm font-semibold text-text-primary">
-                    Paste listing text or link
-                  </span>
-                  <textarea
-                    rows={4}
-                    value={rawText}
-                    disabled={isExtracting}
-                    onChange={(e) => {
-                      setRawText(e.target.value);
-                      if (extractError) setExtractError(null);
-                    }}
-                    placeholder="e.g. Summer Python Intern at Acme AI — Deadline Dec 20 — https://..."
-                    className="w-full rounded-2xl bg-slate-soft p-4 text-[16px] text-text-primary placeholder:text-text-muted focus:bg-periwinkle-soft focus:outline-none"
-                  />
-                </label>
-
-                <div className="space-y-2">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleFileChange}
-                    className="sr-only"
-                    aria-label="Upload screenshot"
-                  />
-                  <button
-                    type="button"
-                    disabled={isExtracting}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-periwinkle-soft text-sm font-semibold text-text-primary hover:bg-periwinkle inline-flex items-center justify-center gap-2"
-                  >
-                    <ImagePlus className="w-4 h-4 text-teal" strokeWidth={1.75} aria-hidden="true" />
-                    <span>
-                      {screenshotName
-                        ? `Screenshot: ${screenshotName}`
-                        : "Upload screenshot (optional)"}
-                    </span>
-                  </button>
-                </div>
-
-                {extractError && (
-                  <div
-                    role="alert"
-                    className="rounded-xl bg-urgent-bg p-3.5 flex items-center gap-2 text-sm font-medium text-urgent-ink"
-                  >
-                    <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{extractError}</span>
-                  </div>
-                )}
-
                 <button
                   type="submit"
+                  form="add-opp-form"
                   disabled={isExtracting}
-                  className="btn-primary-hover w-full min-h-[48px] px-6 py-3 rounded-2xl text-base font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2"
+                  className="btn-primary-hover min-h-[44px] px-6 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2"
                 >
                   {isExtracting ? (
                     <>
-                      <Loader2 className="w-5 h-5 spinner-fast" aria-hidden="true" />
-                      <span>Extracting details…</span>
+                      <Loader2 className="w-4 h-4 spinner-fast" aria-hidden="true" />
+                      <span>Extracting…</span>
                     </>
                   ) : (
                     <span>Extract and add</span>
                   )}
                 </button>
-              </form>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
+              </>
+            }
+          >
+            <form
+              id="add-opp-form"
+              onSubmit={handleExtractSubmit}
+              className="space-y-5"
+            >
+              <p className="text-[16px] text-text-secondary">
+                Paste a hackathon or internship post, or upload a screenshot. Skillo extracts the details for you.
+              </p>
 
-      {pitchOpp && (
-        <TeammatePitchModal
-          hackathonTitle={pitchOpp.title}
-          initialPitch={buildTeammatePitch(profile, pitchOpp, logs)}
-          onClose={() => setPitchOpp(null)}
-        />
-      )}
-    </MotionConfig>
+              <label className="block space-y-2">
+                <span className="text-sm font-semibold text-text-primary">
+                  Paste listing text or link
+                </span>
+                <textarea
+                  rows={4}
+                  value={rawText}
+                  disabled={isExtracting}
+                  onChange={(e) => {
+                    setRawText(e.target.value);
+                    if (extractError) setExtractError(null);
+                  }}
+                  placeholder="e.g. Summer Python Intern at Acme AI — Deadline Dec 20 — https://..."
+                  className="w-full rounded-2xl bg-slate-soft p-4 text-[16px] text-text-primary placeholder:text-text-muted focus:bg-periwinkle-soft"
+                />
+              </label>
+
+              <div className="space-y-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileChange}
+                  className="sr-only"
+                  aria-label="Upload screenshot"
+                />
+                <button
+                  type="button"
+                  disabled={isExtracting}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-periwinkle-soft text-sm font-semibold text-text-primary hover:bg-periwinkle inline-flex items-center justify-center gap-2"
+                >
+                  <ImagePlus className="w-4 h-4 text-teal" strokeWidth={1.75} aria-hidden="true" />
+                  <span>
+                    {screenshotName
+                      ? `Screenshot: ${screenshotName}`
+                      : "Upload screenshot (optional)"}
+                  </span>
+                </button>
+              </div>
+
+              {extractError && (
+                <div
+                  role="alert"
+                  className="rounded-xl bg-urgent-bg p-3.5 flex items-center gap-2 text-sm font-medium text-urgent-ink"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{extractError}</span>
+                </div>
+              )}
+            </form>
+          </AppModal>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {pitchOpp && (
+          <TeammatePitchModal
+            hackathonTitle={pitchOpp.title}
+            initialPitch={buildTeammatePitch(profile, pitchOpp, logs)}
+            onClose={() => setPitchOpp(null)}
+          />
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

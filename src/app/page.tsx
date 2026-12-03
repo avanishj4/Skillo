@@ -19,6 +19,9 @@ export default function HomePage() {
     setVerifyTarget,
     handleToggleChecklist,
     handleCompleteCardItems,
+    handleMoveTaskToTomorrow,
+    applySprintModification,
+    addQuizAttempt,
   } = useCompass();
 
   return (
@@ -45,6 +48,11 @@ export default function HomePage() {
           onOpenVerify={(milestoneType) => setVerifyTarget(milestoneType)}
           onToggleChecklist={handleToggleChecklist}
           onCompleteCardItems={handleCompleteCardItems}
+          onMoveTaskToTomorrow={handleMoveTaskToTomorrow}
+          onApplyLighterPlan={(nextSprint) =>
+            applySprintModification(nextSprint, "Made today's plan lighter")
+          }
+          onQuizComplete={addQuizAttempt}
         />
       )}
     </WorkspaceShell>

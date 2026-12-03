@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { ProgressAreaMetric } from "@/lib/progress-config";
 
 const animatedCardIds = new Set<string>();
@@ -18,7 +18,7 @@ interface ProgressMetricCardProps {
  * Title top-left, segmented arc ring with large centered number & one-word status,
  * and one plain-language sentence underneath. Animates on first view only.
  */
-export function ProgressMetricCard({
+export const ProgressMetricCard = memo(function ProgressMetricCard({
   metric,
   accentColor = "var(--color-teal)",
   trackColor = "var(--color-periwinkle-soft)",
@@ -185,4 +185,4 @@ export function ProgressMetricCard({
       </p>
     </article>
   );
-}
+});

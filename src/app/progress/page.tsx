@@ -1,17 +1,33 @@
 "use client";
 
+import { useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { AnimatePresence } from "motion/react";
 import { useCompass } from "@/components/CompassProvider";
 import { JourneyTimeline } from "@/components/JourneyTimeline";
 import { ProfileCard } from "@/components/ProfileCard";
 import { ProgressMetricCard } from "@/components/ProgressMetricCard";
+import { QuizHistoryCard } from "@/components/QuizHistoryCard";
 import { StreakCard } from "@/components/StreakCard";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
+import {
+  getPhonePracticeSession,
+  type PhonePracticeResult,
+} from "@/lib/phone-practice";
+
+const PhonePracticeModal = dynamic(
+  () =>
+    import("@/components/PhonePracticeModal").then((m) => m.PhonePracticeModal),
+  { ssr: false }
+);
 
 export default function ProgressPage() {
   const router = useRouter();
   const {
     logs,
+    quizHistory,
+    addQuizAttempt,
     isBusy,
     streakStats,
     progressSummary,
@@ -19,11 +35,21 @@ export default function ProgressPage() {
     setProfileNeedsPlanUpdate,
     handleSaveProfile,
     handleUpdatePlanFromProfile,
+    handleToggleChecklist,
+    sprint,
   } = useCompass();
+
+  const [quizSession, setQuizSession] = useState<PhonePracticeResult[] | null>(
+    null
+  );
+
+  function startQuiz(stream: Parameters<typeof getPhonePracticeSession>[0], level: Parameters<typeof getPhonePracticeSession>[1]) {
+    setQuizSession(getPhonePracticeSession(stream, level, 4));
+  }
 
   return (
     <WorkspaceShell>
-      {({ profile, sprint }) => (
+      {({ profile, sprint: activeSprint }) => (
         <div className="space-y-8">
           <div className="space-y-1">
             <h1 className="text-[length:var(--text-h1)] font-bold text-text-primary leading-[1.15] tracking-[-0.02em]">
@@ -61,7 +87,7 @@ export default function ProgressPage() {
               />
             </div>
 
-            {/* Right column: 4 Individual Progress cards + What You Shipped */}
+            {/* Right column: 4 Individual Progress cards + Quiz History + What You Shipped */}
             <div className="lg:col-span-7 space-y-6">
               <section aria-label="Individual progress" className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <ProgressMetricCard
@@ -90,15 +116,45 @@ export default function ProgressPage() {
                 />
               </section>
 
+              <QuizHistoryCard
+                attempts={quizHistory}
+                onStartQuiz={() =>
+                  startQuiz(profile.stream ?? "not-sure", profile.level ?? 1)
+                }
+              />
+
               <JourneyTimeline
                 logs={logs}
                 profile={profile}
-                skillTitle={sprint.skillTask.title}
-                projectTitle={sprint.projectMilestone.title}
+                skillTitle={activeSprint.skillTask.title}
+                projectTitle={activeSprint.projectMilestone.title}
                 onGoToThisWeek={() => router.push("/")}
               />
             </div>
           </div>
+
+          <AnimatePresence>
+            {quizSession && (
+              <PhonePracticeModal
+                questions={quizSession}
+                stream={profile.stream ?? "not-sure"}
+                level={profile.level ?? 1}
+                onCorrectAnswer={() => {
+                  const unticked = (sprint?.skillTask.checklist ?? []).filter(
+                    (c) => !c.done
+                  );
+                  if (unticked.length > 0) {
+                    handleToggleChecklist("skill", unticked[unticked.length - 1].id);
+                  }
+                }}
+                onQuizComplete={addQuizAttempt}
+                onPracticeAgain={() =>
+                  startQuiz(profile.stream ?? "not-sure", profile.level ?? 1)
+                }
+                onClose={() => setQuizSession(null)}
+              />
+            )}
+          </AnimatePresence>
         </div>
       )}
     </WorkspaceShell>

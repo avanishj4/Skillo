@@ -10,7 +10,7 @@ const NAV_ITEMS = [
   { href: "/", id: "this-week", label: "This week", icon: CalendarDays },
   { href: "/progress", id: "progress", label: "Progress", icon: TrendingUp },
   { href: "/opportunities", id: "hackathons", label: "Opportunities", icon: Compass },
-  { href: "/ai-help", id: "ai-help", label: "AI Help", icon: MessageSquare },
+  { href: "/ask-skillo", id: "ask-skillo", label: "Ask Skillo", icon: MessageSquare },
 ] as const;
 
 export function BottomNav() {
@@ -23,7 +23,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Main navigation"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-bg-surface shadow-[var(--shadow-overlay)] pb-[env(safe-area-inset-bottom)]"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-bg-surface shadow-[0_-4px_18px_-6px_rgba(13,38,34,0.08)] pb-[env(safe-area-inset-bottom)]"
     >
       <div className="max-w-[760px] mx-auto px-1.5 py-2">
         <div className="relative grid grid-cols-4">

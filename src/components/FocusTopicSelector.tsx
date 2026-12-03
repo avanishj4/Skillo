@@ -9,6 +9,7 @@ interface FocusTopicSelectorProps {
   onChange: (nextTopic: string) => void;
   label?: string;
   inputId?: string;
+  hideHeader?: boolean;
 }
 
 export function FocusTopicSelector({
@@ -17,6 +18,7 @@ export function FocusTopicSelector({
   onChange,
   label = "What do you want to learn?",
   inputId = "focus-topic-custom",
+  hideHeader = false,
 }: FocusTopicSelectorProps) {
   const trimmed = value.trim();
   const isAuto = !trimmed || trimmed.toLowerCase() === "auto";
@@ -26,43 +28,34 @@ export function FocusTopicSelector({
   const customInputValue = isAuto || isPreset ? "" : value;
 
   return (
-    <div className="space-y-3">
-      <div className="space-y-0.5">
-        <p className="text-sm font-semibold text-text-primary">{label}</p>
-        <p className="text-sm text-text-muted">
-          Pick a language or topic, or let Skillo choose for your stream.
-        </p>
-      </div>
-
-      <button
-        type="button"
-        aria-pressed={isAuto}
-        onClick={() => onChange("auto")}
-        className={`w-full min-h-[56px] p-4 rounded-2xl text-left flex items-center justify-between gap-3 transition-colors duration-[var(--duration-fast)] ${
-          isAuto
-            ? "bg-periwinkle text-text-primary"
-            : "bg-slate-soft hover:bg-periwinkle-soft text-text-primary"
-        }`}
-      >
+    <div className="space-y-4">
+      {!hideHeader && (
         <div className="space-y-0.5">
-          <div className="text-[17px] font-semibold leading-snug">
-            Let AI choose for me
-          </div>
-          <div className="text-sm text-text-secondary">
-            Best starting topic from your stream and skill check
-          </div>
+          <p className="text-sm font-semibold text-text-primary">{label}</p>
+          <p className="text-sm text-text-muted">
+            Pick a language or topic, or let Skillo choose for your stream.
+          </p>
         </div>
-        <span
-          aria-hidden="true"
-          className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
-            isAuto ? "bg-teal" : "bg-bg-surface"
+      )}
+
+      <div
+        role="group"
+        aria-label={label}
+        className="grid grid-cols-2 sm:grid-cols-3 gap-2.5"
+      >
+        <button
+          type="button"
+          aria-pressed={isAuto}
+          onClick={() => onChange("auto")}
+          className={`min-h-[52px] px-4 py-2.5 rounded-2xl text-sm font-semibold text-center flex items-center justify-center transition-colors duration-[var(--duration-fast)] ${
+            isAuto
+              ? "bg-teal text-white"
+              : "bg-periwinkle-soft text-text-primary hover:bg-periwinkle"
           }`}
         >
-          {isAuto && <span className="w-2.5 h-2.5 rounded-full bg-white" />}
-        </span>
-      </button>
+          Let Skillo choose
+        </button>
 
-      <div className="flex flex-wrap gap-2">
         {presets.map((topic) => {
           const selected =
             !isAuto && trimmed.toLowerCase() === topic.toLowerCase();
@@ -72,10 +65,10 @@ export function FocusTopicSelector({
               type="button"
               aria-pressed={selected}
               onClick={() => onChange(topic)}
-              className={`min-h-[44px] px-4 py-2 rounded-full text-sm font-semibold transition-colors duration-[var(--duration-fast)] ${
+              className={`min-h-[52px] px-4 py-2.5 rounded-2xl text-sm font-semibold text-center flex items-center justify-center transition-colors duration-[var(--duration-fast)] ${
                 selected
                   ? "bg-teal text-white"
-                  : "bg-slate-soft text-text-secondary hover:bg-periwinkle-soft hover:text-text-primary"
+                  : "bg-slate-soft text-text-primary hover:bg-periwinkle-soft"
               }`}
             >
               {topic}
@@ -94,8 +87,8 @@ export function FocusTopicSelector({
             const next = e.target.value;
             onChange(next.trim() ? next : "auto");
           }}
-          placeholder="Other topic (e.g. Rust, Docker, FastAPI)"
-          className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-slate-soft text-[17px] text-text-primary placeholder:text-text-muted focus:bg-periwinkle-soft focus:outline-none"
+          placeholder="Or type another topic (e.g. Rust, Docker, FastAPI)"
+          className="w-full min-h-[52px] px-4 py-3 rounded-xl bg-slate-soft text-[17px] text-text-primary placeholder:text-text-muted focus:bg-periwinkle-soft"
         />
       </label>
     </div>

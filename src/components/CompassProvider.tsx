@@ -5,9 +5,13 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+import { MotionConfig } from "motion/react";
+import { ToastBanner, type ToastItem } from "@/components/ui/toast";
 import {
   AARAV_DEMO_LOGS,
   AARAV_DEMO_PROFILE,
@@ -17,14 +21,17 @@ import {
   applyRadarDelta,
   loadCompassState,
   loadCustomOpportunities,
+  loadQuizHistory,
   loadSavedOpportunities,
   loadStreakHistory,
   resetCompassState,
   saveCompassState,
   saveCustomOpportunities,
+  saveQuizHistory,
   saveSavedOpportunities,
   saveStreakHistory,
 } from "@/lib/storage";
+import { appendQuizAttempt } from "@/lib/quiz-history";
 import {
   computeProgressSummary,
   type ProgressSummary,
@@ -32,6 +39,7 @@ import {
 import {
   ensureSprintDailySchedule,
   getAllScheduledDates,
+  moveTaskToTomorrow,
   toLocalDateKey,
 } from "@/lib/schedule";
 import {
@@ -44,6 +52,7 @@ import type {
   MatchedOpportunity,
   OpportunityPrepStatus,
   OpportunityType,
+  QuizAttempt,
   SavedOpportunityEntry,
   SkillCheckResults,
   SkillLevel,
@@ -79,10 +88,14 @@ interface CompassContextValue {
   dismissStreakCelebration: () => void;
   savedOpportunities: SavedOpportunityEntry[];
   customOpportunities: MatchedOpportunity[];
+  quizHistory: QuizAttempt[];
+  addQuizAttempt: (attempt: QuizAttempt) => void;
   addCustomOpportunity: (opp: MatchedOpportunity) => void;
   applySprintModification: (nextSprint: WeeklySprint, label: string) => void;
   undoLastSprintModification: () => void;
   sprintUndoLabel: string | null;
+  showToast: (message: string, onUndo?: () => void) => void;
+  dismissToast: () => void;
   progressSummary: ProgressSummary;
   setOpportunityStatus: (
     id: string,
@@ -123,6 +136,10 @@ interface CompassContextValue {
   handleCompleteCardItems: (
     targets: Array<{ section: "skill" | "project" | "hackathon"; itemId: string }>
   ) => void;
+  handleMoveTaskToTomorrow: (
+    section: "skill" | "project" | "hackathon",
+    itemId: string
+  ) => void;
   handlePinOpportunity: (opp: MatchedOpportunity) => void;
 }
 
@@ -155,23 +172,56 @@ export function CompassProvider({ children }: { children: ReactNode }) {
   const [customOpportunities, setCustomOpportunities] = useState<
     MatchedOpportunity[]
   >([]);
+  const [quizHistory, setQuizHistory] = useState<QuizAttempt[]>([]);
   const [sprintUndoSnapshot, setSprintUndoSnapshot] = useState<{
     sprint: WeeklySprint;
+    completedDates: string[];
+    scheduledDates: string[];
     label: string;
   } | null>(null);
+  const sprintUndoRef = useRef<{
+    sprint: WeeklySprint;
+    completedDates: string[];
+    scheduledDates: string[];
+    label: string;
+  } | null>(null);
+  const [toast, setToast] = useState<ToastItem | null>(null);
+  const toastSeqRef = useRef(0);
+
+  const showToast = useCallback((message: string, onUndo?: () => void) => {
+    toastSeqRef.current += 1;
+    setToast({
+      id: toastSeqRef.current,
+      message,
+      onUndo,
+      durationMs: 4000,
+    });
+  }, []);
+
+  const dismissToast = useCallback(() => {
+    setToast(null);
+  }, []);
 
   const todayKey = toLocalDateKey();
-  const streakStats = computeStreakStats({
-    completedDates,
-    scheduledDates,
-    todayKey,
-  });
-  const progressSummary = computeProgressSummary({
-    profile,
-    sprint,
-    logs,
-    savedOpportunities,
-  });
+  const streakStats = useMemo(
+    () =>
+      computeStreakStats({
+        completedDates,
+        scheduledDates,
+        todayKey,
+      }),
+    [completedDates, scheduledDates, todayKey]
+  );
+  const progressSummary = useMemo(
+    () =>
+      computeProgressSummary({
+        profile,
+        sprint,
+        logs,
+        savedOpportunities,
+      }),
+    [profile, sprint, logs, savedOpportunities]
+  );
 
   const syncStreakForSprint = useCallback(
     (
@@ -213,8 +263,10 @@ export function CompassProvider({ children }: { children: ReactNode }) {
     const streakHist = loadStreakHistory();
     const savedOpps = loadSavedOpportunities();
     const customOpps = loadCustomOpportunities();
+    const loadedQuiz = loadQuizHistory();
     setSavedOpportunities(savedOpps);
     setCustomOpportunities(customOpps);
+    setQuizHistory(loadedQuiz.attempts);
     if (saved.profile && saved.sprint) {
       const { sprint: scheduledSprint, changed } = ensureSprintDailySchedule(
         saved.sprint
@@ -293,6 +345,7 @@ export function CompassProvider({ children }: { children: ReactNode }) {
     setScheduledDates([]);
     setSavedOpportunities([]);
     setCustomOpportunities([]);
+    setQuizHistory([]);
     setSprintUndoSnapshot(null);
     setProfile(null);
     setBaselineRadar(null);
@@ -506,13 +559,52 @@ export function CompassProvider({ children }: { children: ReactNode }) {
     }
   }, [logs, persist, profile, sprint]);
 
+  const restoreSprintSnapshot = useCallback(() => {
+    const snap = sprintUndoRef.current;
+    if (!profile || !snap) return;
+    sprintUndoRef.current = null;
+    setSprintUndoSnapshot(null);
+    setSprint(snap.sprint);
+    setCompletedDates(snap.completedDates);
+    setScheduledDates(snap.scheduledDates);
+    setStreakCelebrationVisible(false);
+    persist(profile, snap.sprint, logs);
+    saveStreakHistory({
+      completedDates: snap.completedDates,
+      scheduledDates: snap.scheduledDates,
+    });
+  }, [logs, persist, profile]);
+
+  const recordUndoToast = useCallback(
+    (
+      prevSprint: WeeklySprint,
+      prevCompleted: string[],
+      prevScheduled: string[],
+      label: string
+    ) => {
+      const snapshot = {
+        sprint: prevSprint,
+        completedDates: prevCompleted,
+        scheduledDates: prevScheduled,
+        label,
+      };
+      sprintUndoRef.current = snapshot;
+      setSprintUndoSnapshot(snapshot);
+      showToast(label, restoreSprintSnapshot);
+    },
+    [restoreSprintSnapshot, showToast]
+  );
+
   const handleToggleChecklist = useCallback(
     (section: "skill" | "project" | "hackathon", itemId: string) => {
       if (!profile || !sprint) return;
+      let toggledDone = false;
       const toggle = (items?: typeof sprint.skillTask.checklist) =>
-        items?.map((item) =>
-          item.id === itemId ? { ...item, done: !item.done } : item
-        );
+        items?.map((item) => {
+          if (item.id !== itemId) return item;
+          toggledDone = !item.done;
+          return { ...item, done: !item.done };
+        });
 
       const nextSprint: WeeklySprint = {
         ...sprint,
@@ -539,15 +631,30 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       setSprint(nextSprint);
       persist(profile, nextSprint, logs);
       syncStreakForSprint(nextSprint, completedDates, scheduledDates, true);
+      recordUndoToast(
+        sprint,
+        completedDates,
+        scheduledDates,
+        toggledDone ? "Task completed" : "Task marked incomplete"
+      );
     },
-    [completedDates, logs, persist, profile, scheduledDates, sprint, syncStreakForSprint]
+    [
+      completedDates,
+      logs,
+      persist,
+      profile,
+      recordUndoToast,
+      scheduledDates,
+      sprint,
+      syncStreakForSprint,
+    ]
   );
 
   const handleCompleteCardItems = useCallback(
     (
       targets: Array<{ section: "skill" | "project" | "hackathon"; itemId: string }>
     ) => {
-      if (!profile || !sprint) return;
+      if (!profile || !sprint || targets.length === 0) return;
       const skillIds = new Set(
         targets.filter((t) => t.section === "skill").map((t) => t.itemId)
       );
@@ -585,8 +692,46 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       setSprint(nextSprint);
       persist(profile, nextSprint, logs);
       syncStreakForSprint(nextSprint, completedDates, scheduledDates, true);
+      recordUndoToast(sprint, completedDates, scheduledDates, "Tasks completed");
     },
-    [completedDates, logs, persist, profile, scheduledDates, sprint, syncStreakForSprint]
+    [
+      completedDates,
+      logs,
+      persist,
+      profile,
+      recordUndoToast,
+      scheduledDates,
+      sprint,
+      syncStreakForSprint,
+    ]
+  );
+
+  const handleMoveTaskToTomorrow = useCallback(
+    (section: "skill" | "project" | "hackathon", itemId: string) => {
+      if (!profile || !sprint) return;
+      const { sprint: nextSprint, moved } = moveTaskToTomorrow(
+        sprint,
+        section,
+        itemId,
+        toLocalDateKey()
+      );
+      if (!moved) return;
+
+      setSprint(nextSprint);
+      persist(profile, nextSprint, logs);
+      syncStreakForSprint(nextSprint, completedDates, scheduledDates, false);
+      recordUndoToast(sprint, completedDates, scheduledDates, "Moved to tomorrow");
+    },
+    [
+      completedDates,
+      logs,
+      persist,
+      profile,
+      recordUndoToast,
+      scheduledDates,
+      sprint,
+      syncStreakForSprint,
+    ]
   );
 
   const setOpportunityStatus = useCallback(
@@ -630,23 +775,35 @@ export function CompassProvider({ children }: { children: ReactNode }) {
   const applySprintModification = useCallback(
     (nextSprint: WeeklySprint, label: string) => {
       if (!profile || !sprint) return;
-      setSprintUndoSnapshot({ sprint, label });
       const { sprint: scheduled } = ensureSprintDailySchedule(nextSprint);
       setSprint(scheduled);
       persist(profile, scheduled, logs);
       syncStreakForSprint(scheduled, completedDates, scheduledDates, false);
+      recordUndoToast(sprint, completedDates, scheduledDates, label);
     },
-    [completedDates, logs, persist, profile, scheduledDates, sprint, syncStreakForSprint]
+    [
+      completedDates,
+      logs,
+      persist,
+      profile,
+      recordUndoToast,
+      scheduledDates,
+      sprint,
+      syncStreakForSprint,
+    ]
   );
 
   const undoLastSprintModification = useCallback(() => {
-    if (!profile || !sprintUndoSnapshot) return;
-    const prevSprint = sprintUndoSnapshot.sprint;
-    setSprint(prevSprint);
-    setSprintUndoSnapshot(null);
-    persist(profile, prevSprint, logs);
-    syncStreakForSprint(prevSprint, completedDates, scheduledDates, false);
-  }, [completedDates, logs, persist, profile, scheduledDates, sprintUndoSnapshot, syncStreakForSprint]);
+    restoreSprintSnapshot();
+  }, [restoreSprintSnapshot]);
+
+  const addQuizAttempt = useCallback((attempt: QuizAttempt) => {
+    setQuizHistory((prev) => {
+      const next = appendQuizAttempt(prev, attempt);
+      saveQuizHistory(next);
+      return next;
+    });
+  }, []);
 
   const handlePinOpportunity = useCallback(
     (opp: MatchedOpportunity) => {
@@ -668,51 +825,109 @@ export function CompassProvider({ children }: { children: ReactNode }) {
     [logs, persist, profile, setOpportunityStatus, sprint]
   );
 
+  const dismissStreakCelebration = useCallback(
+    () => setStreakCelebrationVisible(false),
+    []
+  );
+  const dismissReplanError = useCallback(() => setReplanError(null), []);
+
+  const contextValue = useMemo<CompassContextValue>(
+    () => ({
+      hydrated,
+      showDiagnostic,
+      setShowDiagnostic,
+      profile,
+      baselineRadar,
+      sprint,
+      logs,
+      isBusy,
+      pinnedNeedsRealign,
+      replanError,
+      lastReplanArgs,
+      verifyTarget,
+      setVerifyTarget,
+      profileNeedsPlanUpdate,
+      setProfileNeedsPlanUpdate,
+      streakStats,
+      streakCelebrationVisible,
+      dismissStreakCelebration,
+      savedOpportunities,
+      customOpportunities,
+      quizHistory,
+      addQuizAttempt,
+      addCustomOpportunity,
+      applySprintModification,
+      undoLastSprintModification,
+      sprintUndoLabel: sprintUndoSnapshot?.label ?? null,
+      showToast,
+      dismissToast,
+      progressSummary,
+      setOpportunityStatus,
+      removeSavedOpportunity,
+      dismissReplanError,
+      handleLoadSampleScenario,
+      handleReset,
+      handleDiagnosticComplete,
+      handleReplan,
+      handleVerifyResult,
+      handleSaveProfile,
+      handleUpdatePlanFromProfile,
+      handleToggleChecklist,
+      handleCompleteCardItems,
+      handleMoveTaskToTomorrow,
+      handlePinOpportunity,
+    }),
+    [
+      hydrated,
+      showDiagnostic,
+      profile,
+      baselineRadar,
+      sprint,
+      logs,
+      isBusy,
+      pinnedNeedsRealign,
+      replanError,
+      lastReplanArgs,
+      verifyTarget,
+      profileNeedsPlanUpdate,
+      streakStats,
+      streakCelebrationVisible,
+      dismissStreakCelebration,
+      savedOpportunities,
+      customOpportunities,
+      quizHistory,
+      addQuizAttempt,
+      addCustomOpportunity,
+      applySprintModification,
+      undoLastSprintModification,
+      sprintUndoSnapshot?.label,
+      showToast,
+      dismissToast,
+      progressSummary,
+      setOpportunityStatus,
+      removeSavedOpportunity,
+      dismissReplanError,
+      handleLoadSampleScenario,
+      handleReset,
+      handleDiagnosticComplete,
+      handleReplan,
+      handleVerifyResult,
+      handleSaveProfile,
+      handleUpdatePlanFromProfile,
+      handleToggleChecklist,
+      handleCompleteCardItems,
+      handleMoveTaskToTomorrow,
+      handlePinOpportunity,
+    ]
+  );
+
   return (
-    <CompassContext.Provider
-      value={{
-        hydrated,
-        showDiagnostic,
-        setShowDiagnostic,
-        profile,
-        baselineRadar,
-        sprint,
-        logs,
-        isBusy,
-        pinnedNeedsRealign,
-        replanError,
-        lastReplanArgs,
-        verifyTarget,
-        setVerifyTarget,
-        profileNeedsPlanUpdate,
-        setProfileNeedsPlanUpdate,
-        streakStats,
-        streakCelebrationVisible,
-        dismissStreakCelebration: () => setStreakCelebrationVisible(false),
-        savedOpportunities,
-        customOpportunities,
-        addCustomOpportunity,
-        applySprintModification,
-        undoLastSprintModification,
-        sprintUndoLabel: sprintUndoSnapshot?.label ?? null,
-        progressSummary,
-        setOpportunityStatus,
-        removeSavedOpportunity,
-        dismissReplanError: () => setReplanError(null),
-        handleLoadSampleScenario,
-        handleReset,
-        handleDiagnosticComplete,
-        handleReplan,
-        handleVerifyResult,
-        handleSaveProfile,
-        handleUpdatePlanFromProfile,
-        handleToggleChecklist,
-        handleCompleteCardItems,
-        handlePinOpportunity,
-      }}
-    >
-      {children}
-    </CompassContext.Provider>
+    <MotionConfig reducedMotion="user">
+      <CompassContext.Provider value={contextValue}>
+        {children}
+        <ToastBanner toast={toast} onDismiss={dismissToast} />
+      </CompassContext.Provider>
+    </MotionConfig>
   );
 }
 

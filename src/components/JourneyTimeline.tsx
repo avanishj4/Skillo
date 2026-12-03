@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useState } from "react";
+import { AnimatePresence } from "motion/react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -9,10 +10,10 @@ import {
   ExternalLink,
   FileText,
   Github,
-  X,
 } from "lucide-react";
 import { LEVEL_LABELS, STREAM_META } from "@data/questions";
 import { Indicator } from "@/components/ui/indicator";
+import { AppModal } from "@/components/ui/modal";
 import { buildProofCardSvg, downloadProofCardPng } from "@/lib/proof-card";
 import type { StudentProfile, VerificationLog } from "@/lib/types";
 
@@ -53,20 +54,6 @@ function ProofCardPreviewModal({
   onClose: () => void;
 }) {
   const [downloading, setDownloading] = useState(false);
-  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    previousFocusRef.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    closeButtonRef.current?.focus();
-
-    return () => {
-      previousFocusRef.current?.focus?.();
-    };
-  }, []);
 
   async function handleDownload() {
     if (downloading) return;
@@ -79,62 +66,44 @@ function ProofCardPreviewModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-[var(--color-backdrop)] flex items-end sm:items-center justify-center p-0 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="proof-card-modal-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") onClose();
-      }}
-    >
-      <div className="modal-enter w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl bg-bg-surface shadow-[var(--shadow-overlay)] overflow-hidden max-h-[92vh] flex flex-col">
-        <div className="px-6 py-4 bg-periwinkle-soft flex items-center justify-between gap-3">
-          <h2
-            id="proof-card-modal-title"
-            className="text-lg font-bold text-text-primary leading-snug"
-          >
-            Proof card
-          </h2>
+    <AppModal
+      title="Proof card"
+      headerTone="periwinkle-soft"
+      size="lg"
+      onClose={onClose}
+      footer={
+        <>
           <button
-            ref={closeButtonRef}
             type="button"
             onClick={onClose}
-            aria-label="Close"
-            className="min-w-[44px] min-h-[44px] rounded-xl bg-bg-surface flex items-center justify-center text-text-secondary hover:bg-periwinkle shrink-0"
+            className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-bg-surface text-text-primary hover:bg-periwinkle"
           >
-            <X className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+            Close
           </button>
-        </div>
-
-        <div className="p-6 space-y-5 overflow-y-auto">
-          <div className="rounded-2xl bg-slate-soft p-3">
-            <img
-              src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgString)}`}
-              alt="Skillo verified proof receipt"
-              className="w-full h-auto rounded-xl block"
-            />
-          </div>
-
           <button
             type="button"
             disabled={downloading}
             onClick={() => void handleDownload()}
-            className="btn-primary-hover w-full min-h-[48px] px-6 py-3 rounded-xl text-base font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2"
+            className="btn-primary-hover flex-1 sm:flex-none min-h-[44px] px-6 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2"
           >
             <Download className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span>{downloading ? "Saving PNG..." : "Download PNG"}</span>
           </button>
-        </div>
+        </>
+      }
+    >
+      <div className="rounded-2xl bg-slate-soft p-3">
+        <img
+          src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgString)}`}
+          alt="Skillo verified proof receipt"
+          className="w-full h-auto rounded-xl block"
+        />
       </div>
-    </div>
+    </AppModal>
   );
 }
 
-export function JourneyTimeline({
+export const JourneyTimeline = memo(function JourneyTimeline({
   logs,
   profile,
   skillTitle,
@@ -227,7 +196,7 @@ export function JourneyTimeline({
                 style={
                   { "--stagger-delay": `${staggerDelay}ms` } as React.CSSProperties
                 }
-                className="diff-stagger-item rounded-2xl bg-slate-soft p-5 space-y-3"
+                className="cv-auto diff-stagger-item rounded-2xl bg-slate-soft p-5 space-y-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -294,13 +263,15 @@ export function JourneyTimeline({
         </ol>
       )}
 
-      {previewCard && (
-        <ProofCardPreviewModal
-          svgString={previewCard.svg}
-          filename={previewCard.filename}
-          onClose={() => setPreviewCard(null)}
-        />
-      )}
+      <AnimatePresence>
+        {previewCard && (
+          <ProofCardPreviewModal
+            svgString={previewCard.svg}
+            filename={previewCard.filename}
+            onClose={() => setPreviewCard(null)}
+          />
+        )}
+      </AnimatePresence>
     </section>
   );
-}
+});

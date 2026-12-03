@@ -8,8 +8,9 @@ import {
   FileText,
   Github,
   Loader2,
-  X,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { AppModal } from "@/components/ui/modal";
 import type {
   SkillRadar,
   StudentProfile,
@@ -137,204 +138,192 @@ export function ProofVerifier({
     void runVerification();
   }
 
+  const footer =
+    latestFeedback?.verdict === "VERIFIED" ? (
+      <button
+        type="button"
+        onClick={onClose}
+        className="w-full min-h-[48px] px-6 py-2.5 rounded-xl text-base font-semibold bg-deep-green text-white hover:opacity-95"
+      >
+        Done
+      </button>
+    ) : (
+      <button
+        type="submit"
+        form="proof-verifier-form"
+        disabled={isVerifying}
+        className="btn-primary-hover w-full min-h-[48px] px-6 py-2.5 rounded-xl text-base font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2"
+      >
+        {isVerifying ? (
+          <>
+            <Loader2 className="w-5 h-5 spinner-fast" aria-hidden="true" />
+            <span>{VERIFY_STEPS[stepIdx]}</span>
+          </>
+        ) : (
+          <span>
+            {latestFeedback?.verdict === "NEEDS_WORK"
+              ? "Try again"
+              : "Check my work"}
+          </span>
+        )}
+      </button>
+    );
+
   return (
-    <div
-      className="fixed inset-0 z-50 bg-[var(--color-backdrop)] flex items-end sm:items-center justify-center p-0 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="verifier-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !isVerifying) onClose();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && !isVerifying) onClose();
-      }}
+    <AppModal
+      title={milestoneTitle}
+      headerTone="periwinkle-soft"
+      size="md"
+      closeDisabled={isVerifying}
+      onClose={onClose}
+      headerMeta={
+        <Badge tone="teal-soft" size="sm">
+          Show your work
+        </Badge>
+      }
+      footer={footer}
     >
-      <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-bg-surface shadow-[var(--shadow-overlay)] overflow-hidden max-h-[92vh] flex flex-col verify-pop">
-        <div className="px-6 py-5 bg-periwinkle-soft flex items-start justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold text-teal">Show your work</p>
-            <h2
-              id="verifier-title"
-              className="text-lg font-bold text-text-primary leading-snug"
+      <form
+        id="proof-verifier-form"
+        onSubmit={handleSubmit}
+        className="space-y-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            className="inline-flex rounded-xl bg-slate-soft p-1"
+            role="tablist"
+            aria-label="How to show your work"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={proofType === "github"}
+              disabled={isVerifying}
+              onClick={() => {
+                setProofType("github");
+                setError(null);
+                setLatestFeedback(null);
+              }}
+              className={`min-h-[44px] px-3.5 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 ${
+                proofType === "github"
+                  ? "bg-bg-surface text-text-primary"
+                  : "text-text-muted hover:text-text-primary"
+              }`}
             >
-              {milestoneTitle}
-            </h2>
+              <Github className="w-4 h-4" aria-hidden="true" />
+              <span>GitHub link</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={proofType === "text"}
+              disabled={isVerifying}
+              onClick={() => {
+                setProofType("text");
+                setError(null);
+                setLatestFeedback(null);
+              }}
+              className={`min-h-[44px] px-3.5 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 ${
+                proofType === "text"
+                  ? "bg-bg-surface text-text-primary"
+                  : "text-text-muted hover:text-text-primary"
+              }`}
+            >
+              <FileText className="w-4 h-4" aria-hidden="true" />
+              <span>Code or note</span>
+            </button>
           </div>
+
           <button
             type="button"
             disabled={isVerifying}
-            onClick={onClose}
-            aria-label="Close"
-            className="min-w-[44px] min-h-[44px] rounded-xl bg-bg-surface flex items-center justify-center text-text-secondary hover:bg-periwinkle shrink-0"
+            onClick={handleInsertSampleProof}
+            className="min-h-[44px] px-3 rounded-xl text-sm font-semibold text-teal hover:bg-teal-soft"
           >
-            <X className="w-5 h-5" />
+            Try an example
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div
-              className="inline-flex rounded-xl bg-slate-soft p-1"
-              role="tablist"
-              aria-label="How to show your work"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={proofType === "github"}
-                disabled={isVerifying}
-                onClick={() => {
-                  setProofType("github");
-                  setError(null);
-                  setLatestFeedback(null);
-                }}
-                className={`min-h-[44px] px-3.5 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 ${
-                  proofType === "github"
-                    ? "bg-bg-surface text-text-primary"
-                    : "text-text-muted hover:text-text-primary"
-                }`}
-              >
-                <Github className="w-4 h-4" aria-hidden="true" />
-                <span>GitHub link</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={proofType === "text"}
-                disabled={isVerifying}
-                onClick={() => {
-                  setProofType("text");
-                  setError(null);
-                  setLatestFeedback(null);
-                }}
-                className={`min-h-[44px] px-3.5 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 ${
-                  proofType === "text"
-                    ? "bg-bg-surface text-text-primary"
-                    : "text-text-muted hover:text-text-primary"
-                }`}
-              >
-                <FileText className="w-4 h-4" aria-hidden="true" />
-                <span>Code or note</span>
-              </button>
-            </div>
-
-            <button
-              type="button"
+        {proofType === "github" ? (
+          <label className="block space-y-2">
+            <span className="text-sm font-semibold text-text-primary">
+              Paste your public GitHub link
+            </span>
+            <input
+              type="url"
+              value={githubInput}
               disabled={isVerifying}
-              onClick={handleInsertSampleProof}
-              className="min-h-[44px] px-3 rounded-xl text-sm font-semibold text-teal hover:bg-teal-soft"
-            >
-              Try an example
-            </button>
-          </div>
-
-          {proofType === "github" ? (
-            <label className="block space-y-2">
-              <span className="text-sm font-semibold text-text-primary">
-                Paste your public GitHub link
-              </span>
-              <input
-                type="url"
-                value={githubInput}
-                disabled={isVerifying}
-                onChange={(e) => {
-                  setGithubInput(e.target.value);
-                  if (error) setError(null);
-                }}
-                placeholder="https://github.com/username/repo-name"
-                className={`w-full min-h-[48px] rounded-xl px-4 text-base text-text-primary placeholder:text-text-muted focus:outline-none ${
-                  error ? "bg-urgent-bg text-urgent-ink" : "bg-slate-soft focus:bg-periwinkle-soft"
-                }`}
-              />
-            </label>
-          ) : (
-            <label className="block space-y-2">
-              <span className="text-sm font-semibold text-text-primary">
-                Paste code or write 2 lines on what you built
-              </span>
-              <textarea
-                rows={4}
-                value={textInput}
-                disabled={isVerifying}
-                onChange={(e) => {
-                  setTextInput(e.target.value);
-                  if (error) setError(null);
-                }}
-                placeholder="Write 2–3 sentences or paste your code snippet..."
-                className={`w-full rounded-xl p-4 text-base text-text-primary placeholder:text-text-muted focus:outline-none ${
-                  error ? "bg-urgent-bg text-urgent-ink" : "bg-slate-soft focus:bg-periwinkle-soft"
-                }`}
-              />
-            </label>
-          )}
-
-          {error && (
-            <div
-              role="alert"
-              className="rounded-xl bg-urgent-bg p-4 flex items-start gap-2.5 text-sm font-medium text-urgent-ink"
-            >
-              <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
-              <p>{error}</p>
-            </div>
-          )}
-
-          {latestFeedback && (
-            <div
-              role="status"
-              className={`rounded-xl p-4 space-y-2 verify-pop ${
-                latestFeedback.verdict === "VERIFIED"
-                  ? "bg-deep-green-soft text-text-primary"
-                  : "bg-warning-bg text-warning-ink"
+              onChange={(e) => {
+                setGithubInput(e.target.value);
+                if (error) setError(null);
+              }}
+              placeholder="https://github.com/username/repo-name"
+              className={`w-full min-h-[48px] rounded-xl px-4 text-base text-text-primary placeholder:text-text-muted ${
+                error
+                  ? "bg-urgent-bg text-urgent-ink"
+                  : "bg-slate-soft focus:bg-periwinkle-soft"
               }`}
-            >
-              <div className="flex items-center gap-2 font-semibold text-base">
-                {latestFeedback.verdict === "VERIFIED" ? (
-                  <>
-                    <CheckCircle2 className="w-5 h-5 shrink-0 text-deep-green" strokeWidth={2} aria-hidden="true" />
-                    <span>Work verified. This counts toward your progress.</span>
-                  </>
-                ) : (
-                  <>
-                    <AlertTriangle className="w-5 h-5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                    <span>Needs one small fix</span>
-                  </>
-                )}
-              </div>
-              <p className="text-sm leading-relaxed">{latestFeedback.feedback}</p>
-            </div>
-          )}
-
-          {latestFeedback?.verdict === "VERIFIED" ? (
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-full min-h-[48px] px-6 py-3 rounded-xl text-base font-semibold bg-deep-green text-white hover:opacity-95"
-            >
-              Done
-            </button>
-          ) : (
-            <button
-              type="submit"
+            />
+          </label>
+        ) : (
+          <label className="block space-y-2">
+            <span className="text-sm font-semibold text-text-primary">
+              Paste code or write 2 lines on what you built
+            </span>
+            <textarea
+              rows={4}
+              value={textInput}
               disabled={isVerifying}
-              className="w-full min-h-[48px] px-6 py-3 rounded-xl text-base font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2"
-            >
-              {isVerifying ? (
+              onChange={(e) => {
+                setTextInput(e.target.value);
+                if (error) setError(null);
+              }}
+              placeholder="Write 2–3 sentences or paste your code snippet..."
+              className={`w-full rounded-xl p-4 text-base text-text-primary placeholder:text-text-muted ${
+                error
+                  ? "bg-urgent-bg text-urgent-ink"
+                  : "bg-slate-soft focus:bg-periwinkle-soft"
+              }`}
+            />
+          </label>
+        )}
+
+        {error && (
+          <div
+            role="alert"
+            className="rounded-xl bg-urgent-bg p-4 flex items-start gap-2.5 text-sm font-medium text-urgent-ink"
+          >
+            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+            <p>{error}</p>
+          </div>
+        )}
+
+        {latestFeedback && (
+          <div
+            role="status"
+            className={`rounded-xl p-4 space-y-2 verify-pop ${
+              latestFeedback.verdict === "VERIFIED"
+                ? "bg-deep-green-soft text-text-primary"
+                : "bg-warning-bg text-warning-ink"
+            }`}
+          >
+            <div className="flex items-center gap-2 font-semibold text-base">
+              {latestFeedback.verdict === "VERIFIED" ? (
                 <>
-                  <Loader2 className="w-5 h-5 spinner-fast" aria-hidden="true" />
-                  <span>{VERIFY_STEPS[stepIdx]}</span>
+                  <CheckCircle2 className="w-5 h-5 shrink-0 text-deep-green" strokeWidth={2} aria-hidden="true" />
+                  <span>Work verified. This counts toward your progress.</span>
                 </>
               ) : (
-                <span>
-                  {latestFeedback?.verdict === "NEEDS_WORK"
-                    ? "Try again"
-                    : "Check my work"}
-                </span>
+                <>
+                  <AlertTriangle className="w-5 h-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span>Needs one small fix</span>
+                </>
               )}
-            </button>
-          )}
-        </form>
-      </div>
-    </div>
+            </div>
+            <p className="text-sm leading-relaxed">{latestFeedback.feedback}</p>
+          </div>
+        )}
+      </form>
+    </AppModal>
   );
 }

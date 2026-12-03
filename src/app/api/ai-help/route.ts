@@ -63,7 +63,7 @@ ${todayList}
 - Saved Opportunities: ${ctx.savedOpportunitiesCount}`;
 }
 
-const SYSTEM_INSTRUCTION = `You are Skillo AI Help, a focused study and career-prep companion for engineering students.
+const SYSTEM_INSTRUCTION = `You are Ask Skillo, a focused study and career-prep companion for engineering students.
 RULES:
 1. Answer ONLY questions about studying, roadmaps, coding/engineering projects, hackathons, internships, career prep, or how to use Skillo.
 2. If the user asks anything off-topic (e.g., cooking recipes, travel, general trivia, entertainment, politics), politely redirect in ONE concise sentence back to their study plan, project, or career prep.
@@ -158,6 +158,8 @@ export async function POST(req: Request) {
       prompt?: string;
       messages?: Array<{ role: "user" | "assistant"; content: string }>;
       context?: StudentAiContext;
+      imageBase64?: string;
+      imageMimeType?: string;
     };
 
     const ctx: StudentAiContext = body.context ?? {
@@ -235,12 +237,19 @@ export async function POST(req: Request) {
       [...history].reverse().find((m) => m.role === "user")?.content?.trim() ||
       body.prompt?.trim() ||
       "";
+    const hasImage = Boolean(body.imageBase64 && body.imageBase64.trim());
 
-    if (!latestUserMessage) {
+    if (!latestUserMessage && !hasImage) {
       return new Response("Please type a question first.", { status: 400 });
     }
 
     if (!apiKey) {
+      if (hasImage) {
+        return new Response(
+          "Image analysis is not available in offline mode right now. Paste the error message or code text here and Ask Skillo will help right away.",
+          { headers: { "Content-Type": "text/plain; charset=utf-8" } }
+        );
+      }
       const fallback = buildFallbackChatText(latestUserMessage, ctx);
       return new Response(fallback, {
         headers: { "Content-Type": "text/plain; charset=utf-8" },
@@ -249,10 +258,26 @@ export async function POST(req: Request) {
 
     const ai = new GoogleGenAI({ apiKey });
     const conversationLines = history
-      .map((m) => `${m.role === "user" ? "Student" : "Skillo AI"}: ${m.content}`)
+      .map((m) => `${m.role === "user" ? "Student" : "Ask Skillo"}: ${m.content}`)
       .join("\n");
 
-    const fullPrompt = `${SYSTEM_INSTRUCTION}\n\n${contextBlock}\n\nCONVERSATION:\n${conversationLines}\n\nSkillo AI:`;
+    const textPrompt = `${SYSTEM_INSTRUCTION}\n\n${contextBlock}\n\nCONVERSATION:\n${conversationLines}${
+      hasImage
+        ? "\n\nThe student attached an image (screenshot/code/notes). Explain or answer clearly based on the image and their Skillo plan."
+        : ""
+    }\n\nAsk Skillo:`;
+
+    const contents = hasImage
+      ? [
+          {
+            inlineData: {
+              data: body.imageBase64!,
+              mimeType: body.imageMimeType || "image/png",
+            },
+          },
+          textPrompt,
+        ]
+      : textPrompt;
 
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
@@ -260,7 +285,7 @@ export async function POST(req: Request) {
         try {
           const responseStream = await ai.models.generateContentStream({
             model: MODEL,
-            contents: fullPrompt,
+            contents,
             config: { temperature: 0.35 },
           });
 
@@ -274,12 +299,20 @@ export async function POST(req: Request) {
           }
           if (!emitted) {
             controller.enqueue(
-              encoder.encode(buildFallbackChatText(latestUserMessage, ctx))
+              encoder.encode(
+                hasImage
+                  ? "I couldn't read that image cleanly. Could you paste the text or code snippet here instead?"
+                  : buildFallbackChatText(latestUserMessage, ctx)
+              )
             );
           }
         } catch {
           controller.enqueue(
-            encoder.encode(buildFallbackChatText(latestUserMessage, ctx))
+            encoder.encode(
+              hasImage
+                ? "Image reading isn't available with the current connection. Please paste the text or error message here instead."
+                : buildFallbackChatText(latestUserMessage, ctx)
+            )
           );
         } finally {
           controller.close();
