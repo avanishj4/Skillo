@@ -87,10 +87,14 @@ export function TopBar() {
       <button
         type="button"
         onClick={handleLogoClick}
-        aria-label="Skillo"
         className="min-w-[44px] min-h-[44px] -ml-1 flex items-center justify-center rounded-xl"
       >
-        <span className="logo-flip-scene block w-10 h-10 shrink-0">
+        <span className="sr-only">
+          {logoFlipped
+            ? `${streakStats.currentStreak} day streak`
+            : "Show streak"}
+        </span>
+        <span aria-hidden="true" className="logo-flip-scene block w-10 h-10 shrink-0">
           <span
             className="logo-flip-card block w-full h-full"
             data-flipped={logoFlipped ? "true" : "false"}

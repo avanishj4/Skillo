@@ -265,6 +265,7 @@ export function DiagnosticIntake({
         <div
           className="w-full h-2.5 rounded-full bg-periwinkle-soft overflow-hidden"
           role="progressbar"
+          aria-label="Onboarding step progress"
           aria-valuenow={progressPct}
           aria-valuemin={0}
           aria-valuemax={100}

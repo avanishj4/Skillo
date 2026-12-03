@@ -369,11 +369,6 @@ export const FanDeckCard = memo(function FanDeckCard({
                     style={cardStyle}
                     onClick={() => handleCardClick(c.id)}
                     aria-current={top || undefined}
-                    aria-label={
-                      top
-                        ? `${c.title}, ${c.meta}. On top. Click to open details.`
-                        : `Bring ${c.title} to the top`
-                    }
                     tabIndex={top ? 0 : -1}
                   >
                     <div className="fd__art" aria-hidden="true">
@@ -393,7 +388,7 @@ export const FanDeckCard = memo(function FanDeckCard({
                         e.stopPropagation();
                         c.quickAction?.onClick();
                       }}
-                      className="absolute bottom-3.5 right-4 z-10 min-h-[34px] px-3 py-1 rounded-full text-xs font-semibold bg-bg-surface text-text-primary hover:bg-periwinkle-soft shadow-[var(--shadow-card)]"
+                      className="absolute bottom-3 right-4 z-10 min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold bg-bg-surface text-text-primary hover:bg-periwinkle-soft shadow-[var(--shadow-card)]"
                     >
                       {c.quickAction.label}
                     </button>

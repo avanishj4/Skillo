@@ -99,6 +99,8 @@ export const OpportunityCarousel = memo(function OpportunityCarousel({
 
   return (
     <section
+      role="region"
+      aria-roledescription="carousel"
       aria-label={`${section === "hackathon" ? "Hackathons" : "Internships"} carousel`}
       tabIndex={0}
       onKeyDown={(e) => {
@@ -177,14 +179,7 @@ export const OpportunityCarousel = memo(function OpportunityCarousel({
             : offset === 0
               ? 0
               : Math.sign(offset) * (Math.abs(offset) === 1 ? -15 : -18);
-          const opacity =
-            offset === 0
-              ? 1
-              : Math.abs(offset) === 1
-                ? isMobile
-                  ? 0.72
-                  : 0.78
-                : 0.44;
+          const opacity = 1;
           const zIndex = 30 - Math.abs(offset) * 10;
 
           const cardTone = isPinned
@@ -219,11 +214,7 @@ export const OpportunityCarousel = memo(function OpportunityCarousel({
               }}
               onClick={() => handleCardInteraction(idx, offset, opp)}
               aria-current={isCenter ? "true" : undefined}
-              aria-label={
-                isCenter
-                  ? `${opp.title} by ${opp.platform}. Click to view details.`
-                  : `Focus ${opp.title}`
-              }
+              tabIndex={isCenter ? 0 : -1}
               className={`absolute w-[min(320px,78vw)] sm:w-[360px] h-[288px] sm:h-[304px] rounded-3xl p-6 sm:p-7 text-left shadow-[var(--shadow-card)] flex flex-col justify-between cursor-pointer ${cardTone}`}
             >
               <div className="space-y-4">
@@ -307,11 +298,12 @@ export const OpportunityCarousel = memo(function OpportunityCarousel({
           type="button"
           onClick={() => stepBy(-1)}
           disabled={count <= 1}
-          aria-label="Previous opportunity"
           className="min-h-[44px] px-5 py-2 rounded-xl bg-bg-surface text-sm font-semibold text-text-primary hover:bg-periwinkle-soft shadow-[var(--shadow-card)] inline-flex items-center gap-1.5"
         >
           <ChevronLeft className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
-          <span>Prev</span>
+          <span>
+            Prev<span className="sr-only"> opportunity</span>
+          </span>
         </button>
 
         <span
