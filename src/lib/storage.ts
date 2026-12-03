@@ -1,8 +1,16 @@
+import { z } from "zod";
 import {
   createEmptyQuizHistoryStore,
   parseQuizHistoryStore,
   serializeQuizHistoryStore,
 } from "@/lib/quiz-history";
+import {
+  MatchedOpportunitySchema,
+  SavedOpportunityEntrySchema,
+  StudentProfileSchema,
+  VerificationLogSchema,
+  WeeklySprintSchema,
+} from "@/lib/schemas";
 import type {
   CompassState,
   MatchedOpportunity,
@@ -39,10 +47,15 @@ function getDefaultStorage(): StorageAdapter | null {
   return window.localStorage;
 }
 
-function safeParse<T>(raw: string | null): T | null {
+function safeParseWithSchema<T>(
+  raw: string | null,
+  schema: z.ZodType<T>
+): T | null {
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as T;
+    const parsed: unknown = JSON.parse(raw);
+    const result = schema.safeParse(parsed);
+    return result.success ? result.data : null;
   } catch {
     return null;
   }
@@ -55,12 +68,30 @@ export function loadCompassState(
     return { profile: null, sprint: null, logs: [] };
   }
 
-  const profile = safeParse<StudentProfile>(storage.getItem(KEYS.profile));
-  const sprint = safeParse<WeeklySprint>(storage.getItem(KEYS.sprint));
-  const parsedLogs = safeParse<VerificationLog[]>(storage.getItem(KEYS.logs));
-  const logs = Array.isArray(parsedLogs) ? parsedLogs : [];
+  const rawProfile = safeParseWithSchema(
+    storage.getItem(KEYS.profile),
+    StudentProfileSchema
+  );
+  // Migrate legacy profiles that only had weeklyHours without hoursPerWeek
+  const profile: StudentProfile | null = rawProfile
+    ? ({
+        ...rawProfile,
+        hoursPerWeek: rawProfile.hoursPerWeek ?? rawProfile.weeklyHours,
+      } as StudentProfile)
+    : null;
 
-  return { profile, sprint, logs };
+  const sprint = safeParseWithSchema(
+    storage.getItem(KEYS.sprint),
+    WeeklySprintSchema
+  ) as WeeklySprint | null;
+
+  const logs =
+    safeParseWithSchema(
+      storage.getItem(KEYS.logs),
+      z.array(VerificationLogSchema)
+    ) ?? [];
+
+  return { profile, sprint, logs: logs as unknown as VerificationLog[] };
 }
 
 export function saveCompassState(
@@ -118,11 +149,14 @@ export function loadStreakHistory(
   storage: StorageAdapter | null = getDefaultStorage()
 ): { completedDates: string[]; scheduledDates: string[] } {
   if (!storage) return { completedDates: [], scheduledDates: [] };
-  const completed = safeParse<string[]>(storage.getItem(KEYS.completedDates));
-  const scheduled = safeParse<string[]>(storage.getItem(KEYS.scheduledDates));
+  const dateArraySchema = z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/));
   return {
-    completedDates: Array.isArray(completed) ? completed : [],
-    scheduledDates: Array.isArray(scheduled) ? scheduled : [],
+    completedDates:
+      safeParseWithSchema(storage.getItem(KEYS.completedDates), dateArraySchema) ??
+      [],
+    scheduledDates:
+      safeParseWithSchema(storage.getItem(KEYS.scheduledDates), dateArraySchema) ??
+      [],
   };
 }
 
@@ -139,10 +173,12 @@ export function loadSavedOpportunities(
   storage: StorageAdapter | null = getDefaultStorage()
 ): SavedOpportunityEntry[] {
   if (!storage) return [];
-  const parsed = safeParse<SavedOpportunityEntry[]>(
-    storage.getItem(KEYS.savedOpportunities)
+  return (
+    safeParseWithSchema(
+      storage.getItem(KEYS.savedOpportunities),
+      z.array(SavedOpportunityEntrySchema)
+    ) ?? []
   );
-  return Array.isArray(parsed) ? parsed : [];
 }
 
 export function saveSavedOpportunities(
@@ -157,10 +193,12 @@ export function loadCustomOpportunities(
   storage: StorageAdapter | null = getDefaultStorage()
 ): MatchedOpportunity[] {
   if (!storage) return [];
-  const parsed = safeParse<MatchedOpportunity[]>(
-    storage.getItem(KEYS.customOpportunities)
+  return (
+    (safeParseWithSchema(
+      storage.getItem(KEYS.customOpportunities),
+      z.array(MatchedOpportunitySchema)
+    ) as MatchedOpportunity[] | null) ?? []
   );
-  return Array.isArray(parsed) ? parsed : [];
 }
 
 export function saveCustomOpportunities(
