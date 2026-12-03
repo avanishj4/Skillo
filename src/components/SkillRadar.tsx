@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import type { SkillRadar as SkillRadarType } from "@/lib/types";
 
@@ -31,46 +30,8 @@ export function SkillRadar({
     AXES.reduce((sum, a) => sum + Math.max(0, Math.min(100, radar[a.key])), 0) /
       AXES.length
   );
-
-  const hasAnimatedRef = useRef(false);
-  const [displayPct, setDisplayPct] = useState(overall);
-  const [barsReady, setBarsReady] = useState(false);
-
-  useEffect(() => {
-    if (hasAnimatedRef.current) {
-      setDisplayPct(overall);
-      setBarsReady(true);
-      return;
-    }
-    hasAnimatedRef.current = true;
-
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    if (prefersReduced) {
-      setDisplayPct(overall);
-      setBarsReady(true);
-      return;
-    }
-
-    setBarsReady(true);
-    const duration = 300;
-    const start = performance.now();
-    let rafId = 0;
-
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 3);
-      setDisplayPct(Math.round(eased * overall));
-      if (t < 1) {
-        rafId = requestAnimationFrame(tick);
-      }
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [overall]);
+  const displayPct = overall;
+  const barsReady = true;
 
   const hasDelta =
     Boolean(baselineRadar) &&

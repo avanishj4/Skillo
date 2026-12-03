@@ -34,16 +34,16 @@ All foreground/background pairs meet or exceed **4.5:1** contrast for normal tex
 | `--color-text-secondary` | `#404040` | Body copy, descriptions | `10.4:1` on `#FFFFFF` |
 | `--color-text-muted` | `#666666` | Captions, metadata, timestamps | `5.7:1` on `#FFFFFF` |
 
-### Primary Brand Accent (Editorial Orange)
+### Primary Brand Accent (Editorial Indigo)
 
 | Token | Hex | Role | Contrast Check |
 | :--- | :--- | :--- | :--- |
-| `--color-primary` | `#C2410C` | Primary CTA button, links | `5.2:1` with `#FFFFFF` text |
-| `--color-primary-hover` | `#9A3412` | Hover/pressed state for primary CTA | `7.2:1` with `#FFFFFF` text |
-| `--color-primary-bright` | `#FF6719` | Brand bookmark mark, active radio dot, nav indicator dot, `+` action circles | — |
-| `--color-primary-soft` | `#FFF3EB` | Selected option card tint, soft highlight | — |
-| `--color-primary-soft-ink` | `#9A3412` | Text on `--color-primary-soft` | `6.7:1` on `#FFF3EB` |
-| `--gradient-progress` | `#FF6719 → #C2410C` | Progress bar fills, skill bars, and brand mark | — |
+| `--color-primary` | `#4338CA` | Primary CTA button, active underline, links | `7.1:1` with `#FFFFFF` text |
+| `--color-primary-hover` | `#3730A3` | Hover/pressed state for primary CTA | `8.8:1` with `#FFFFFF` text |
+| `--color-primary-bright` | `#4F46E5` | Brand mark, active radio dot, `+` action circles | — |
+| `--color-primary-soft` | `#EEF2FF` | Selected option card tint, soft highlight | — |
+| `--color-primary-soft-ink` | `#312E81` | Text on `--color-primary-soft` | `10.1:1` on `#EEF2FF` |
+| `--gradient-progress` | `#4F46E5 → #4338CA` | Progress bar fills and skill bars | — |
 | `--color-achievement` | `#F59E0B` | Achievement dot/icon highlight only (never for text) | — |
 
 ### Semantic Status Colors (Feedback Only)
@@ -85,28 +85,31 @@ Load **one modern sans-serif pair** via `next/font/google` in `src/app/layout.ts
 | `--ease-enter` | `cubic-bezier(0.22, 1, 0.36, 1)` | Entrances, accordion open (`240ms`, inner fade `+60ms`) |
 | `--ease-exit` | `cubic-bezier(0.4, 0, 1, 1)` | Exits, accordion close (`180ms`) |
 
-### Fluid Type Scale (`17px` Base, `14px` Floor)
+### Fluid Type Scale (`17px` Base, `13px` Tiny Label Floor)
 
 | Role | Size | Line Height | Weight |
 | :--- | :--- | :--- | :--- |
-| **Screen Headline (`h1`)** | `clamp(1.625rem, 2vw + 1rem, 2.125rem)` (`26px–34px`) | `1.2` | `700` |
-| **Card / Section Title (`h2`)** | `clamp(1.25rem, 1vw + 0.95rem, 1.5rem)` (`20px–24px`) | `1.3` | `700` |
-| **Body Copy** | `17px` (`1.0625rem`) | `1.55` | `400` |
-| **Button / Nav Label** | `17px` primary CTA / `14px` nav & chips | `1.25` | `600` |
-| **Minimum Secondary Label** | `14px` (`0.875rem`) — nothing below `14px` | `1.4` | `500` |
+| **Display Headline (`--text-display`)** | `clamp(2.5rem, 3vw + 1.5rem, 3.5rem)` (`40px–56px`) | `1.08` | `700` |
+| **Page Title (`h1` / `--text-h1`)** | `clamp(2rem, 1.2vw + 1.5rem, 2.5rem)` (`32px–40px`) | `1.15` | `700` |
+| **Card / Section Title (`h2` / `--text-h2`)** | `clamp(1.375rem, 0.4vw + 1.2rem, 1.5rem)` (`22px–24px`) | `1.25` | `700` |
+| **Body Copy (`--text-body`)** | `17px` (`1.0625rem`) | `1.55` | `400` |
+| **Button / Nav Label** | `17px` primary CTA / `15px` desktop nav / `14px` chips | `1.25` | `600` |
+| **Tiny Section Label (`--text-label`)** | `13px` (`0.8125rem`) uppercase / `14px` secondary | `1.4` | `600` |
 
 ---
 
-## 4. Layout & Interaction Rules
+## 4. Layout & Interaction Rules (Desktop-First + Mobile)
 
-1. **8px Spacing Scale:** Use multiples of `8px` (`8px`, `16px`, `24px`, `32px`, `48px`, `64px`) for all padding, gaps, and section margins.
-2. **Consistent 16px Rounded Cards:** All primary content cards use `16px` border radius (`rounded-2xl`), `1px solid var(--color-border)`, and `24px` (`p-6`) internal padding. Buttons and inputs inside cards use `12px` radius (`rounded-xl`).
-3. **44px Minimum Tap Targets:** Every button, nav tab, choice card, and text link with an action has `min-h-[44px]` (and `min-w-[44px]` for icon buttons).
-4. **One Primary Button Per Screen:** Each screen has **at most one** solid `--color-accent` button representing the main action. Secondary actions use outlined buttons or plain text links.
-5. **Max 3 Things Visible Per Screen:**
-   - Never stack all features on one page.
-   - Use progressive disclosure (collapsed drawers, step-by-step onboarding, bottom sheets/dedicated tabs).
-   - Keep line length under `60ch` for comfortable mobile reading.
+1. **8px Spacing Scale & Radius Scale:** Use multiples of `8px` (`8px`, `16px`, `24px`, `32px`, `48px`, `64px`) and one radius scale: `12px` (`rounded-xl`) for buttons/inputs and `16px` (`rounded-2xl`) for cards/dialogs.
+2. **Desktop-First Shell (`1024px+`):**
+   - Centered `max-w-[1120px]` container with `24px–32px` gutters (`gap-6 lg:gap-8`) and `12-column` grid (`lg:grid-cols-12`).
+   - Top bar (`64px` height): brand on left, 3 text tabs (`This week`, `My progress`, `Opportunities`) with `transform`-animated active underline, right action menu. Bottom nav is mobile-only (`lg:hidden`).
+   - **This week:** 8-col left task cards (with inline detail expansion) + 4-col sticky right summary (week progress, next action, `Make it lighter`).
+   - **My progress:** 4-col sticky profile card + 8-col readiness, skill bars, and shipped timeline.
+   - **Opportunities:** quiet filter row + top-right sort controls, 2-column card grid on desktop.
+   - **Onboarding & Skill Check:** single centered column (`max-w-[640px]`), one question per screen, keyboard arrow navigation.
+   - **Landing:** left-aligned display headline, one primary button, one text link.
+3. **44px Minimum Tap Targets & Keyboard Support:** Every interactive control has `min-h-[44px]`, visible `:focus-visible` ring, `Escape` closes dialogs/menus, and `prefers-reduced-motion` is respected.
 
 ---
 

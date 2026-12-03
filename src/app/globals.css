@@ -14,46 +14,46 @@
   --color-border-strong: #a1a1aa;
   --color-backdrop: rgba(26, 26, 26, 0.45);
 
-  /* Primary Brand Accent (Editorial Orange — WCAG AA >= 5.1:1 on buttons & links) */
-  --color-primary: #c2410c;
-  --color-primary-hover: #9a3412;
-  --color-primary-bright: #ff6719;
-  --color-primary-soft: #fff3eb;
-  --color-primary-soft-ink: #9a3412;
+  /* Primary Brand Accent (Editorial Indigo — WCAG AA >= 5.9:1 on buttons & links) */
+  --color-primary: #4338ca;
+  --color-primary-hover: #3730a3;
+  --color-primary-bright: #4f46e5;
+  --color-primary-soft: #eef2ff;
+  --color-primary-soft-ink: #312e81;
 
-  --color-accent: #c2410c;
-  --color-accent-hover: #9a3412;
-  --color-accent-soft: #fff3eb;
-  --color-accent-soft-ink: #9a3412;
+  --color-accent: #4338ca;
+  --color-accent-hover: #3730a3;
+  --color-accent-soft: #eef2ff;
+  --color-accent-soft-ink: #312e81;
 
-  --gradient-progress: linear-gradient(90deg, #ff6719, #c2410c);
+  --gradient-progress: linear-gradient(90deg, #4f46e5, #4338ca);
 
-  /* Tinted Card Tokens: Learn (Light Indigo) */
-  --tint-learn-bg: #eef2ff;
-  --tint-learn-border: #c7d2fe;
-  --tint-learn-hover: #e4e9ff;
+  /* Tinted Card Tokens: Learn (Indigo) */
+  --tint-learn-bg: #ffffff;
+  --tint-learn-border: #e0e7ff;
+  --tint-learn-hover: #f5f7ff;
   --tint-learn-title: #1e1b4b;
-  --tint-learn-body: #3730a3;
-  --tint-learn-chip-bg: #e0e7ff;
+  --tint-learn-body: #4338ca;
+  --tint-learn-chip-bg: #eef2ff;
   --tint-learn-chip-ink: #312e81;
 
-  /* Tinted Card Tokens: Project (Light Violet) */
-  --tint-project-bg: #f5f3ff;
-  --tint-project-border: #ddd6fe;
-  --tint-project-hover: #ede9fe;
-  --tint-project-title: #2e1065;
-  --tint-project-body: #5b21b6;
-  --tint-project-chip-bg: #ede9fe;
-  --tint-project-chip-ink: #4c1d95;
+  /* Tinted Card Tokens: Project (Emerald / Teal) */
+  --tint-project-bg: #ffffff;
+  --tint-project-border: #ccfbf1;
+  --tint-project-hover: #f0fdfa;
+  --tint-project-title: #134e4a;
+  --tint-project-body: #0f766e;
+  --tint-project-chip-bg: #ccfbf1;
+  --tint-project-chip-ink: #115e59;
 
-  /* Tinted Card Tokens: Hackathon (Light Warm Amber) */
-  --tint-hack-bg: #fffbeb;
+  /* Tinted Card Tokens: Opportunity (Warm Amber) */
+  --tint-hack-bg: #ffffff;
   --tint-hack-border: #fde68a;
-  --tint-hack-hover: #fef7d6;
-  --tint-hack-pinned-bg: #fef3c7;
+  --tint-hack-hover: #fffbeb;
+  --tint-hack-pinned-bg: #fffbeb;
   --tint-hack-pinned-border: #f59e0b;
   --tint-hack-title: #451a03;
-  --tint-hack-body: #78350f;
+  --tint-hack-body: #b45309;
   --tint-hack-chip-bg: #fef3c7;
   --tint-hack-chip-ink: #78350f;
 
@@ -107,22 +107,25 @@
   --font-sans-stack: var(--font-sans-google), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono-stack: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Fluid Type Scale (17px base, >= 14px floor) */
-  --text-h1: clamp(1.625rem, 2vw + 1rem, 2.125rem);
-  --text-h2: clamp(1.25rem, 1vw + 0.95rem, 1.5rem);
+  /* Fluid Type Scale (17px base, 13px tiny section label floor) */
+  --text-display: clamp(2.5rem, 3vw + 1.5rem, 3.5rem);
+  --text-h1: clamp(2rem, 1.2vw + 1.5rem, 2.5rem);
+  --text-h2: clamp(1.375rem, 0.4vw + 1.2rem, 1.5rem);
   --text-body: 1.0625rem;
   --text-sm: 0.875rem;
+  --text-label: 0.8125rem;
 
-  /* Radii */
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-card: 18px;
-  --radius-lg: 18px;
+  /* One Radius Scale (12px and 16px) + One Subtle Elevation */
+  --radius-sm: 12px;
+  --radius-md: 12px;
+  --radius-card: 16px;
+  --radius-lg: 16px;
   --radius-full: 9999px;
-  --shadow-overlay: 0 12px 32px -8px rgba(26, 26, 26, 0.16);
+  --shadow-overlay: 0 4px 16px -4px rgba(26, 26, 26, 0.1), 0 1px 3px 0 rgba(26, 26, 26, 0.05);
 
   /* Motion System */
   --duration-fast: 120ms;
+  --duration-tab: 180ms;
   --duration-base: 220ms;
   --duration-slow: 320ms;
   --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
@@ -223,6 +226,11 @@
     font-family: var(--font-display-stack);
   }
 
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+
   button,
   [role="button"],
   a[href] {
@@ -238,7 +246,7 @@
   button:active:not(:disabled),
   [role="button"]:active:not([aria-disabled="true"]),
   a[href]:active {
-    transform: scale(0.97);
+    transform: scale(0.98);
   }
 
   :focus-visible {
@@ -269,8 +277,16 @@
     transform: translateY(-1px);
   }
   .btn-primary-hover:active:not(:disabled) {
-    transform: scale(0.97);
+    transform: scale(0.98);
   }
+  .card-hover:hover {
+    transform: translateY(-1px);
+  }
+}
+
+.content-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 180px;
 }
 
 .tabular-nums {
@@ -296,11 +312,11 @@
 @keyframes modalEnter {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: scale(0.97) translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: scale(1) translateY(0);
   }
 }
 
@@ -350,6 +366,41 @@
   animation: checkDraw var(--duration-fast) var(--ease-enter) both;
 }
 
+@keyframes shakeError {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px);
+  }
+  50% {
+    transform: translateX(5px);
+  }
+  75% {
+    transform: translateX(-3px);
+  }
+}
+
+@keyframes correctPulse {
+  0% {
+    transform: scale(0.98);
+  }
+  50% {
+    transform: scale(1.015);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.shake-error {
+  animation: shakeError 260ms var(--ease-enter) both;
+}
+
+.correct-pulse {
+  animation: correctPulse 240ms var(--ease-enter) both;
+}
+
 /* Interruptible CSS Grid Accordion (closing slightly faster than opening) */
 .accordion-panel {
   display: grid;
@@ -386,7 +437,8 @@
   [role="button"]:active:not([aria-disabled="true"]),
   a[href]:active,
   .btn-primary-hover:hover:not(:disabled),
-  .btn-primary-hover:active:not(:disabled) {
+  .btn-primary-hover:active:not(:disabled),
+  .card-hover:hover {
     transform: none;
   }
 
@@ -397,7 +449,9 @@
   .modal-enter,
   .detail-panel-enter,
   .diff-stagger-item,
-  .check-pop {
+  .check-pop,
+  .shake-error,
+  .correct-pulse {
     animation: fadeOnly var(--duration-fast) linear both;
   }
 

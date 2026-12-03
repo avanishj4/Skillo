@@ -105,24 +105,24 @@ export function HackathonScout({
           : "w-full max-w-[760px] bg-bg-surface h-full border-l border-border shadow-[var(--shadow-overlay)] flex flex-col"
       }
     >
-      <div className="rounded-[18px] border border-border bg-bg-surface p-5 sm:p-6 space-y-4">
+      <div className="rounded-2xl border border-border bg-bg-surface p-5 sm:p-6 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
             <h1
               id="scout-title"
-              className="text-[length:var(--text-h1)] font-bold text-text-primary leading-snug"
+              className="text-[length:var(--text-h1)] font-bold text-text-primary leading-[1.15] tracking-[-0.02em]"
             >
-              Hackathons
+              Opportunities
             </h1>
             <p className="text-[17px] text-text-secondary">
-              Sorted by best fit for your stream and level.
+              Sorted by fit for your stream and level.
             </p>
           </div>
           {!inline && onClose && (
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close hackathons"
+              aria-label="Close opportunities"
               className="min-w-[44px] min-h-[44px] rounded-xl border border-border flex items-center justify-center text-text-secondary hover:bg-bg-subtle shrink-0"
             >
               <X className="w-5 h-5" strokeWidth={1.75} />
@@ -130,7 +130,7 @@ export function HackathonScout({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex flex-wrap items-center gap-2">
             {(
               [
@@ -142,8 +142,9 @@ export function HackathonScout({
               <button
                 key={item.id}
                 type="button"
+                aria-pressed={filter === item.id}
                 onClick={() => setFilter(item.id)}
-                className={`min-h-[44px] px-4 py-2 rounded-full text-sm font-semibold ${
+                className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold transition-colors duration-[var(--duration-fast)] ${
                   filter === item.id
                     ? "bg-text-primary text-white"
                     : "bg-bg-subtle text-text-secondary hover:bg-border/60"
@@ -164,8 +165,9 @@ export function HackathonScout({
               <button
                 key={s.id}
                 type="button"
+                aria-pressed={sortBy === s.id}
                 onClick={() => setSortBy(s.id)}
-                className={`min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-medium border ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-medium border transition-colors duration-[var(--duration-fast)] ${
                   sortBy === s.id
                     ? "border-primary bg-primary-soft text-primary-soft-ink font-semibold"
                     : "border-border bg-bg-surface text-text-secondary hover:bg-bg-subtle"
@@ -179,7 +181,7 @@ export function HackathonScout({
               type="button"
               disabled={isScoring}
               onClick={() => void handleRescore()}
-              aria-label="Refresh hackathon list"
+              aria-label="Refresh opportunities"
               className="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl text-sm font-medium border border-border bg-bg-surface text-text-primary hover:bg-bg-subtle inline-flex items-center justify-center gap-1.5"
             >
               {isScoring ? (
@@ -218,20 +220,20 @@ export function HackathonScout({
       ) : (
         <div
           className={
-            inline ? "space-y-4 sm:space-y-5" : "flex-1 overflow-y-auto p-5 space-y-4"
+            inline
+              ? "grid grid-cols-1 lg:grid-cols-2 gap-6"
+              : "flex-1 overflow-y-auto p-5 space-y-4"
           }
         >
-          {filteredHackathons.map((opp, idx) => {
+          {filteredHackathons.map((opp) => {
             const isPinned = opp.id === activeOpportunityId;
             const fit = computeHackathonFit(opp, profile);
             const urgent = isUrgentDeadline(opp.deadline);
-            const staggerDelay = idx < 5 ? idx * 40 : 0;
 
             return (
               <article
                 key={opp.id}
-                style={{ "--stagger-delay": `${staggerDelay}ms` } as React.CSSProperties}
-                className={`diff-stagger-item rounded-[18px] border p-5 sm:p-6 space-y-4 ${
+                className={`content-auto card-hover rounded-2xl border p-5 sm:p-6 space-y-4 transition-colors duration-[var(--duration-fast)] ${
                   isPinned
                     ? "bg-[var(--tint-hack-pinned-bg)] border-[var(--tint-hack-pinned-border)]"
                     : "bg-[var(--tint-hack-bg)] border-[var(--tint-hack-border)]"

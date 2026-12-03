@@ -17,9 +17,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Skillo — Your weekly career mission, proven by what you ship.",
+  title: "Skillo",
   description:
-    "Your weekly career mission, proven by what you ship. Built for first-year CSE & AI students.",
+    "Your weekly plan, proven by what you ship. Built for first-year engineering students.",
 };
 
 export default function RootLayout({

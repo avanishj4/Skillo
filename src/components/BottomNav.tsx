@@ -1,8 +1,8 @@
 "use client";
 
-import { CalendarDays, TrendingUp, Trophy } from "lucide-react";
+import { CalendarDays, TrendingUp, Trophy, User } from "lucide-react";
 
-export type BottomTab = "this-week" | "progress" | "hackathons";
+export type BottomTab = "this-week" | "progress" | "hackathons" | "profile";
 
 const NAV_ITEMS: Array<{
   id: BottomTab;
@@ -11,7 +11,8 @@ const NAV_ITEMS: Array<{
 }> = [
   { id: "this-week", label: "This week", icon: CalendarDays },
   { id: "progress", label: "My progress", icon: TrendingUp },
-  { id: "hackathons", label: "Hackathons", icon: Trophy },
+  { id: "hackathons", label: "Opportunities", icon: Trophy },
+  { id: "profile", label: "Profile", icon: User },
 ];
 
 interface BottomNavProps {
@@ -28,14 +29,14 @@ export function BottomNav({ activeTab, onChangeTab }: BottomNavProps) {
   return (
     <nav
       aria-label="Main navigation"
-      className="fixed bottom-0 inset-x-0 z-30 border-t border-border bg-bg-surface/95 backdrop-blur-sm pb-[env(safe-area-inset-bottom)]"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-border bg-bg-surface pb-[env(safe-area-inset-bottom)]"
     >
       <div className="max-w-[760px] mx-auto px-2 py-1.5">
-        <div className="relative grid grid-cols-3">
-          {/* Sliding Pill Indicator (transform only, spring-like 250ms ease) */}
+        <div className="relative grid grid-cols-4">
+          {/* Sliding Pill Indicator (transform only) */}
           <div
             aria-hidden="true"
-            className="nav-pill-track pointer-events-none absolute inset-y-0 left-0 w-1/3 px-1"
+            className="nav-pill-track pointer-events-none absolute inset-y-0 left-0 w-1/4 px-1"
             style={{ transform: `translateX(${activeIndex * 100}%)` }}
           >
             <div className="w-full h-full rounded-2xl bg-primary-soft border border-primary/15" />
@@ -50,7 +51,7 @@ export function BottomNav({ activeTab, onChangeTab }: BottomNavProps) {
                 type="button"
                 onClick={() => onChangeTab(item.id)}
                 aria-current={active ? "page" : undefined}
-                className={`group relative z-10 min-h-[52px] py-1.5 px-2 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-sm transition-colors duration-[var(--duration-base)] ease-[var(--ease-enter)] ${
+                className={`group relative z-10 min-h-[52px] py-1.5 px-1 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-xs sm:text-sm transition-colors duration-[var(--duration-tab)] ease-[var(--ease-enter)] ${
                   active
                     ? "text-primary-soft-ink font-semibold"
                     : "text-text-muted font-medium hover:text-text-primary"
@@ -63,7 +64,7 @@ export function BottomNav({ activeTab, onChangeTab }: BottomNavProps) {
                   strokeWidth={active ? 2 : 1.75}
                   aria-hidden="true"
                 />
-                <span>{item.label}</span>
+                <span className="truncate max-w-full">{item.label}</span>
               </button>
             );
           })}

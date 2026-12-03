@@ -12,33 +12,33 @@ export function LandingView({
   onStartDiagnostic,
 }: LandingViewProps) {
   return (
-    <div className="max-w-[760px] mx-auto px-4 py-12 sm:py-16 flex flex-col items-center text-center landing-enter">
-      <div className="w-full rounded-[18px] border border-border bg-bg-surface p-6 sm:p-8 space-y-6">
-        <div className="space-y-3">
-          <h1 className="text-[length:var(--text-h1)] font-bold tracking-[-0.02em] text-text-primary leading-[1.2]">
+    <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 lg:py-28 landing-enter">
+      <div className="max-w-[660px] space-y-6 text-left">
+        <div className="space-y-4">
+          <h1 className="text-[length:var(--text-display)] font-bold tracking-[-0.03em] text-text-primary leading-[1.08]">
             Know what to build this week.
           </h1>
-          <p className="text-[17px] text-text-secondary leading-[1.6] max-w-[44ch] mx-auto">
-            Your weekly career mission, proven by what you ship.
+          <p className="text-[18px] text-text-secondary leading-[1.6] max-w-[48ch]">
+            One learning task, one project to ship, and one real opportunity matched to your hours.
           </p>
         </div>
 
-        <div className="space-y-2.5 pt-2 max-w-sm mx-auto">
+        <div className="flex flex-wrap items-center gap-4 pt-2">
           <button
             type="button"
             onClick={onStartDiagnostic}
-            className="btn-primary-hover w-full min-h-[48px] px-6 py-3 rounded-xl text-base font-semibold bg-primary text-white hover:bg-primary-hover inline-flex items-center justify-center gap-2"
+            className="btn-primary-hover min-h-[48px] px-7 py-3 rounded-xl text-[17px] font-semibold bg-primary text-white hover:bg-primary-hover inline-flex items-center justify-center gap-2"
           >
-            <span>Start</span>
+            <span>Start your plan</span>
             <ArrowRight className="w-5 h-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           </button>
 
           <button
             type="button"
             onClick={onLaunchWorkspace}
-            className="w-full min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium text-text-muted hover:text-primary hover:bg-bg-subtle/70 inline-flex items-center justify-center"
+            className="min-h-[48px] px-3 py-2 rounded-xl text-[17px] font-medium text-text-secondary hover:text-primary underline underline-offset-4 inline-flex items-center"
           >
-            Try demo student
+            Try a sample plan
           </button>
         </div>
       </div>

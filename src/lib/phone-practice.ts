@@ -68,3 +68,26 @@ export function getPhonePracticeQuestion(
     explanation: shuffled.explanation,
   };
 }
+
+/**
+ * Builds a multi-question quick practice session (default 4 questions)
+ * without repeating questions within the same session.
+ */
+export function getPhonePracticeSession(
+  stream: StreamId,
+  level: SkillLevel,
+  count = 4,
+  excludeIds: readonly string[] = [],
+  rng: () => number = Math.random
+): PhonePracticeResult[] {
+  const results: PhonePracticeResult[] = [];
+  const used = new Set<string>(excludeIds);
+
+  for (let i = 0; i < count; i++) {
+    const item = getPhonePracticeQuestion(stream, level, [...used], rng);
+    used.add(item.question.id);
+    results.push(item);
+  }
+
+  return results;
+}

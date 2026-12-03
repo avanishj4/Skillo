@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { TopBar } from "@/components/TopBar";
+import type { BottomTab } from "@/components/BottomNav";
 import { LandingView } from "@/components/LandingView";
 import { DiagnosticIntake } from "@/components/DiagnosticIntake";
 import { MissionControl } from "@/components/MissionControl";
@@ -49,6 +50,7 @@ export default function HomePage() {
   );
   const [scoutOpen, setScoutOpen] = useState(false);
   const [profileNeedsPlanUpdate, setProfileNeedsPlanUpdate] = useState(false);
+  const [activeTab, setActiveTab] = useState<BottomTab>("this-week");
 
   useEffect(() => {
     const saved = loadCompassState();
@@ -352,6 +354,8 @@ export default function HomePage() {
       <TopBar
         mode={sprint?.mode}
         hasActiveSprint={Boolean(profile && sprint)}
+        activeTab={activeTab}
+        onChangeTab={setActiveTab}
         isBusy={isBusy}
         onLoadSampleScenario={handleLoadSampleScenario}
         onReset={handleReset}
@@ -365,24 +369,30 @@ export default function HomePage() {
       <main className="flex-1">
         {!profile || !sprint ? (
           showDiagnostic ? (
-            <DiagnosticIntake
-              onComplete={handleDiagnosticComplete}
-              onLoadSampleScenario={handleLoadSampleScenario}
-              onBack={() => setShowDiagnostic(false)}
-            />
+            <div key="diagnostic" className="tab-enter">
+              <DiagnosticIntake
+                onComplete={handleDiagnosticComplete}
+                onLoadSampleScenario={handleLoadSampleScenario}
+                onBack={() => setShowDiagnostic(false)}
+              />
+            </div>
           ) : (
-            <LandingView
-              onLaunchWorkspace={handleLoadSampleScenario}
-              onStartDiagnostic={() => setShowDiagnostic(true)}
-            />
+            <div key="landing" className="tab-enter">
+              <LandingView
+                onLaunchWorkspace={handleLoadSampleScenario}
+                onStartDiagnostic={() => setShowDiagnostic(true)}
+              />
+            </div>
           )
         ) : (
-          <>
+          <div key="workspace" className="tab-enter">
             <MissionControl
               profile={profile}
               baselineRadar={baselineRadar ?? profile.skillRadar}
               sprint={sprint}
               logs={logs}
+              activeTab={activeTab}
+              onChangeTab={setActiveTab}
               isBusy={isBusy}
               pinnedNeedsRealign={pinnedNeedsRealign}
               replanError={replanError}
@@ -421,7 +431,7 @@ export default function HomePage() {
                 onPinOpportunity={handlePinOpportunity}
               />
             )}
-          </>
+          </div>
         )}
       </main>
     </div>

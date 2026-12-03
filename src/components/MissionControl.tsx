@@ -12,10 +12,10 @@ import {
 import { BottomNav, type BottomTab } from "@/components/BottomNav";
 import { DiffBadge } from "@/components/DiffBadge";
 import {
-  MissionDetailMobileSheet,
-  MissionDetailPanel,
+  MissionDetailModal,
   type MissionKind,
 } from "@/components/MissionDetailPanel";
+import { ModalPortal } from "@/components/ModalPortal";
 import { PhonePracticeModal } from "@/components/PhonePracticeModal";
 import { ProfileCard } from "@/components/ProfileCard";
 import { SkillRadar } from "@/components/SkillRadar";
@@ -23,7 +23,7 @@ import { JourneyTimeline } from "@/components/JourneyTimeline";
 import { HackathonScout } from "@/components/HackathonScout";
 import { TeammatePitchModal } from "@/components/TeammatePitchModal";
 import {
-  getPhonePracticeQuestion,
+  getPhonePracticeSession,
   type PhonePracticeResult,
 } from "@/lib/phone-practice";
 import {
@@ -49,6 +49,8 @@ interface MissionControlProps {
   baselineRadar: SkillRadarType;
   sprint: WeeklySprint;
   logs: VerificationLog[];
+  activeTab?: MissionControlTab;
+  onChangeTab?: (tab: MissionControlTab) => void;
   isBusy: boolean;
   pinnedNeedsRealign: boolean;
   replanError: string | null;
@@ -209,11 +211,6 @@ const ProgressTabPanel = memo(function ProgressTabPanel({
   projectTitle,
   currentWeek,
   logs,
-  isBusy,
-  profileNeedsPlanUpdate,
-  onSaveProfile,
-  onUpdatePlanFromProfile,
-  onDismissProfilePlanBanner,
   onGoToThisWeek,
 }: {
   profile: StudentProfile;
@@ -223,42 +220,29 @@ const ProgressTabPanel = memo(function ProgressTabPanel({
   projectTitle: string;
   currentWeek: number;
   logs: VerificationLog[];
-  isBusy: boolean;
-  profileNeedsPlanUpdate: boolean;
-  onSaveProfile?: MissionControlProps["onSaveProfile"];
-  onUpdatePlanFromProfile?: () => void;
-  onDismissProfilePlanBanner?: () => void;
   onGoToThisWeek: () => void;
 }) {
   return (
-    <div className="space-y-4 sm:space-y-5">
-      <h1 className="text-[length:var(--text-h1)] font-bold text-text-primary">
+    <div className="space-y-6">
+      <h1 className="text-[length:var(--text-h1)] font-bold text-text-primary leading-[1.15] tracking-[-0.02em]">
         My progress
       </h1>
-      {onSaveProfile && (
-        <ProfileCard
-          profile={profile}
-          isRefreshingPlan={isBusy}
-          needsPlanUpdate={profileNeedsPlanUpdate}
-          onSaveProfile={onSaveProfile}
-          onUpdatePlan={() => onUpdatePlanFromProfile?.()}
-          onDismissPlanBanner={() => onDismissProfilePlanBanner?.()}
+      <div className="space-y-6">
+        <SkillRadar
+          radar={profile.skillRadar}
+          baselineRadar={baselineRadar}
+          shippedItemName={shippedItemName}
+          currentWeek={currentWeek}
+          verifiedCount={logs.filter((l) => l.verdict === "VERIFIED").length}
         />
-      )}
-      <SkillRadar
-        radar={profile.skillRadar}
-        baselineRadar={baselineRadar}
-        shippedItemName={shippedItemName}
-        currentWeek={currentWeek}
-        verifiedCount={logs.filter((l) => l.verdict === "VERIFIED").length}
-      />
-      <JourneyTimeline
-        logs={logs}
-        profile={profile}
-        skillTitle={skillTitle}
-        projectTitle={projectTitle}
-        onGoToThisWeek={onGoToThisWeek}
-      />
+        <JourneyTimeline
+          logs={logs}
+          profile={profile}
+          skillTitle={skillTitle}
+          projectTitle={projectTitle}
+          onGoToThisWeek={onGoToThisWeek}
+        />
+      </div>
     </div>
   );
 });
@@ -290,6 +274,8 @@ export function MissionControl({
   baselineRadar,
   sprint,
   logs,
+  activeTab: controlledTab,
+  onChangeTab: onControlledTabChange,
   isBusy,
   pinnedNeedsRealign,
   replanError,
@@ -304,20 +290,29 @@ export function MissionControl({
   onUpdatePlanFromProfile,
   onDismissProfilePlanBanner,
 }: MissionControlProps) {
-  const [activeTab, setActiveTab] = useState<MissionControlTab>("this-week");
-  const goToThisWeek = useCallback(() => setActiveTab("this-week"), []);
+  const [uncontrolledTab, setUncontrolledTab] =
+    useState<MissionControlTab>("this-week");
+  const activeTab = controlledTab ?? uncontrolledTab;
+  const setActiveTab = useCallback(
+    (tab: MissionControlTab) => {
+      if (onControlledTabChange) onControlledTabChange(tab);
+      else setUncontrolledTab(tab);
+    },
+    [onControlledTabChange]
+  );
+  const goToThisWeek = useCallback(() => setActiveTab("this-week"), [setActiveTab]);
   const handlePinFromScout = useCallback(
     (opp: MatchedOpportunity) => {
       onPinOpportunity?.(opp);
       setActiveTab("this-week");
     },
-    [onPinOpportunity]
+    [onPinOpportunity, setActiveTab]
   );
   const [selectedMission, setSelectedMission] = useState<MissionKind | null>(
     null
   );
   const [replanOpen, setReplanOpen] = useState(false);
-  const [phonePractice, setPhonePractice] = useState<PhonePracticeResult | null>(
+  const [phonePractice, setPhonePractice] = useState<PhonePracticeResult[] | null>(
     null
   );
   const [phoneExcludeIds, setPhoneExcludeIds] = useState<string[]>([]);
@@ -366,15 +361,18 @@ export function MissionControl({
     (skillVerified ? 1 : 0) + (projectVerified ? 1 : 0) + (hackDone ? 1 : 0);
 
   function handleOpenPhonePractice() {
-    const result = getPhonePracticeQuestion(
+    const session = getPhonePracticeSession(
       profile.stream ?? "not-sure",
       profile.level ?? 1,
+      4,
       phoneExcludeIds
     );
-    setPhonePractice(result);
-    setPhoneExcludeIds((prev) =>
-      prev.includes(result.question.id) ? prev : [...prev, result.question.id]
-    );
+    setPhonePractice(session);
+    setPhoneExcludeIds((prev) => {
+      const next = new Set(prev);
+      for (const item of session) next.add(item.question.id);
+      return [...next];
+    });
   }
 
   function handlePhonePracticeCorrect() {
@@ -411,34 +409,52 @@ export function MissionControl({
     }
   }
 
+  const nextAction = !skillVerified
+    ? {
+        label: learnChecklistDone ? "Submit Learn work" : "Open Learn task",
+        run: () =>
+          learnChecklistDone
+            ? onOpenVerify("skill")
+            : setSelectedMission("learn"),
+      }
+    : !projectVerified
+      ? {
+          label: projChecklistDone ? "Submit Project work" : "Open Project",
+          run: () =>
+            projChecklistDone
+              ? onOpenVerify("project")
+              : setSelectedMission("project"),
+        }
+      : {
+          label: `Start Week ${sprint.weekNumber + 1}`,
+          run: () =>
+            void triggerReplan(
+              `Student verified Week ${sprint.weekNumber}. Generate Week ${sprint.weekNumber + 1}.`,
+              "week2"
+            ),
+        };
+
   return (
     <>
-      <div
-        className={`mx-auto px-4 pt-6 pb-28 transition-[max-width] duration-[var(--duration-base)] ease-[var(--ease-enter)] ${
-          selectedMission && activeTab === "this-week"
-            ? "max-w-[760px] lg:max-w-[1080px]"
-            : "max-w-[760px]"
-        }`}
-      >
-        {/* Tab 1: This week (pre-mounted, opacity cross-fade) */}
+      <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 lg:pt-10 pb-28 lg:pb-16">
+        {/* Tab 1: This week (pre-mounted, 180ms opacity cross-fade) */}
         <div
           aria-hidden={activeTab !== "this-week"}
           inert={activeTab !== "this-week"}
-          className={`transition-opacity duration-[var(--duration-base)] ease-[var(--ease-enter)] ${
+          className={`transition-opacity duration-[var(--duration-tab)] ease-[var(--ease-enter)] ${
             activeTab === "this-week"
               ? "opacity-100"
               : "opacity-0 h-0 overflow-hidden pointer-events-none"
           }`}
         >
-          <div className="space-y-4 sm:space-y-5">
-              {/* Slim Week Progress Line + Friendly Re-plan Trigger */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-text-muted tabular-nums">
-                    Week {sprint.weekNumber} · {weekDoneCount} of 3 done
+          <div className="space-y-6">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div className="space-y-1">
+                  <p className="text-[13px] font-semibold uppercase tracking-[0.06em] text-text-muted tabular-nums">
+                    Week {sprint.weekNumber} · {sprint.hoursBudget} hrs
                   </p>
-                  <h1 className="text-[length:var(--text-h1)] font-bold text-text-primary leading-snug">
-                    This week
+                  <h1 className="text-[length:var(--text-h1)] font-bold text-text-primary leading-[1.15] tracking-[-0.02em]">
+                    Your plan for this week
                   </h1>
                 </div>
 
@@ -446,9 +462,9 @@ export function MissionControl({
                   type="button"
                   disabled={isBusy}
                   onClick={() => setReplanOpen(true)}
-                  className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium border border-border bg-bg-surface text-text-secondary hover:bg-bg-subtle hover:text-text-primary"
+                  className="lg:hidden min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium border border-border bg-bg-surface text-text-secondary hover:bg-bg-subtle hover:text-text-primary"
                 >
-                  Busy this week? Make it lighter
+                  Make it lighter
                 </button>
               </div>
 
@@ -599,41 +615,27 @@ export function MissionControl({
                 </section>
               )}
 
-              <div
-                className={
-                  selectedMission
-                    ? "lg:grid lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:items-start lg:gap-6"
-                    : ""
-                }
-              >
-                <div className="space-y-4 sm:space-y-5">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+                <div className="lg:col-span-8 space-y-4">
                   {/* Card 1: Learn */}
                   <button
                     type="button"
                     aria-pressed={selectedMission === "learn"}
-                    onClick={() =>
-                      setSelectedMission((prev) =>
-                        prev === "learn" ? null : "learn"
-                      )
-                    }
-                    className={`w-full rounded-[18px] border p-5 sm:p-6 flex items-center justify-between gap-4 text-left transition-colors duration-[var(--duration-fast)] ease-[var(--ease-enter)] bg-[var(--tint-learn-bg)] hover:bg-[var(--tint-learn-hover)] ${
-                      selectedMission === "learn"
-                        ? "border-primary ring-2 ring-primary/25"
-                        : "border-[var(--tint-learn-border)]"
-                    }`}
+                    onClick={() => setSelectedMission("learn")}
+                    className="card-hover w-full rounded-2xl border border-border hover:border-[var(--tint-learn-border)] bg-bg-surface hover:bg-[var(--tint-learn-hover)] p-5 sm:p-6 flex items-center justify-between gap-4 text-left transition-colors duration-[var(--duration-fast)] ease-[var(--ease-enter)]"
                   >
-                    <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-[var(--tint-learn-body)]">
+                        <span className="px-2.5 py-0.5 rounded-lg text-sm font-semibold bg-[var(--tint-learn-chip-bg)] text-[var(--tint-learn-chip-ink)]">
                           Learn
                         </span>
                         <StatusChip
                           status={learnStatus}
-                          chipBg="var(--tint-learn-chip-bg)"
-                          chipInk="var(--tint-learn-chip-ink)"
+                          chipBg="var(--color-bg-subtle)"
+                          chipInk="var(--color-text-secondary)"
                         />
                       </div>
-                      <h2 className="text-[length:var(--text-h2)] font-bold text-[var(--tint-learn-title)] leading-snug">
+                      <h2 className="text-[length:var(--text-h2)] font-bold text-text-primary leading-snug">
                         {sprint.skillTask.title}
                       </h2>
                       <ChecklistProgress
@@ -641,8 +643,8 @@ export function MissionControl({
                         textColor="var(--tint-learn-body)"
                       />
                     </div>
-                    <span className="min-h-[44px] px-3.5 rounded-xl bg-[var(--tint-learn-chip-bg)] text-[var(--tint-learn-chip-ink)] text-sm font-semibold inline-flex items-center gap-1 shrink-0">
-                      <span>{selectedMission === "learn" ? "Viewing" : "Open"}</span>
+                    <span className="min-h-[44px] px-3.5 rounded-xl border border-border bg-bg-surface text-text-primary text-sm font-semibold inline-flex items-center gap-1 shrink-0">
+                      <span>Open</span>
                       <ChevronRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                     </span>
                   </button>
@@ -651,29 +653,21 @@ export function MissionControl({
                   <button
                     type="button"
                     aria-pressed={selectedMission === "project"}
-                    onClick={() =>
-                      setSelectedMission((prev) =>
-                        prev === "project" ? null : "project"
-                      )
-                    }
-                    className={`w-full rounded-[18px] border p-5 sm:p-6 flex items-center justify-between gap-4 text-left transition-colors duration-[var(--duration-fast)] ease-[var(--ease-enter)] bg-[var(--tint-project-bg)] hover:bg-[var(--tint-project-hover)] ${
-                      selectedMission === "project"
-                        ? "border-primary ring-2 ring-primary/25"
-                        : "border-[var(--tint-project-border)]"
-                    }`}
+                    onClick={() => setSelectedMission("project")}
+                    className="card-hover w-full rounded-2xl border border-border hover:border-[var(--tint-project-border)] bg-bg-surface hover:bg-[var(--tint-project-hover)] p-5 sm:p-6 flex items-center justify-between gap-4 text-left transition-colors duration-[var(--duration-fast)] ease-[var(--ease-enter)]"
                   >
-                    <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-[var(--tint-project-body)]">
+                        <span className="px-2.5 py-0.5 rounded-lg text-sm font-semibold bg-[var(--tint-project-chip-bg)] text-[var(--tint-project-chip-ink)]">
                           Project
                         </span>
                         <StatusChip
                           status={projectStatus}
-                          chipBg="var(--tint-project-chip-bg)"
-                          chipInk="var(--tint-project-chip-ink)"
+                          chipBg="var(--color-bg-subtle)"
+                          chipInk="var(--color-text-secondary)"
                         />
                       </div>
-                      <h2 className="text-[length:var(--text-h2)] font-bold text-[var(--tint-project-title)] leading-snug">
+                      <h2 className="text-[length:var(--text-h2)] font-bold text-text-primary leading-snug">
                         {sprint.projectMilestone.title}
                       </h2>
                       <ChecklistProgress
@@ -681,39 +675,31 @@ export function MissionControl({
                         textColor="var(--tint-project-body)"
                       />
                     </div>
-                    <span className="min-h-[44px] px-3.5 rounded-xl bg-[var(--tint-project-chip-bg)] text-[var(--tint-project-chip-ink)] text-sm font-semibold inline-flex items-center gap-1 shrink-0">
-                      <span>{selectedMission === "project" ? "Viewing" : "Open"}</span>
+                    <span className="min-h-[44px] px-3.5 rounded-xl border border-border bg-bg-surface text-text-primary text-sm font-semibold inline-flex items-center gap-1 shrink-0">
+                      <span>Open</span>
                       <ChevronRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                     </span>
                   </button>
 
-                  {/* Card 3: Hackathon */}
+                  {/* Card 3: Opportunity */}
                   <button
                     type="button"
                     aria-pressed={selectedMission === "hackathon"}
-                    onClick={() =>
-                      setSelectedMission((prev) =>
-                        prev === "hackathon" ? null : "hackathon"
-                      )
-                    }
-                    className={`w-full rounded-[18px] border p-5 sm:p-6 flex items-center justify-between gap-4 text-left transition-colors duration-[var(--duration-fast)] ease-[var(--ease-enter)] bg-[var(--tint-hack-bg)] hover:bg-[var(--tint-hack-hover)] ${
-                      selectedMission === "hackathon"
-                        ? "border-primary ring-2 ring-primary/25"
-                        : "border-[var(--tint-hack-border)]"
-                    }`}
+                    onClick={() => setSelectedMission("hackathon")}
+                    className="card-hover w-full rounded-2xl border border-border hover:border-[var(--tint-hack-border)] bg-bg-surface hover:bg-[var(--tint-hack-hover)] p-5 sm:p-6 flex items-center justify-between gap-4 text-left transition-colors duration-[var(--duration-fast)] ease-[var(--ease-enter)]"
                   >
-                    <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-[var(--tint-hack-body)]">
-                          Hackathon
+                        <span className="px-2.5 py-0.5 rounded-lg text-sm font-semibold bg-[var(--tint-hack-chip-bg)] text-[var(--tint-hack-chip-ink)]">
+                          Opportunity
                         </span>
                         <StatusChip
                           status={hackathonStatus}
-                          chipBg="var(--tint-hack-chip-bg)"
-                          chipInk="var(--tint-hack-chip-ink)"
+                          chipBg="var(--color-bg-subtle)"
+                          chipInk="var(--color-text-secondary)"
                         />
                       </div>
-                      <h2 className="text-[length:var(--text-h2)] font-bold text-[var(--tint-hack-title)] leading-snug">
+                      <h2 className="text-[length:var(--text-h2)] font-bold text-text-primary leading-snug">
                         {sprint.matchedOpportunity.title}
                       </h2>
                       <ChecklistProgress
@@ -721,54 +707,102 @@ export function MissionControl({
                         textColor="var(--tint-hack-body)"
                       />
                     </div>
-                    <span className="min-h-[44px] px-3.5 rounded-xl bg-[var(--tint-hack-chip-bg)] text-[var(--tint-hack-chip-ink)] text-sm font-semibold inline-flex items-center gap-1 shrink-0">
-                      <span>{selectedMission === "hackathon" ? "Viewing" : "Open"}</span>
+                    <span className="min-h-[44px] px-3.5 rounded-xl border border-border bg-bg-surface text-text-primary text-sm font-semibold inline-flex items-center gap-1 shrink-0">
+                      <span>Open</span>
                       <ChevronRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                     </span>
                   </button>
+
+                  {/* Mobile Quick Practice Card */}
+                  <div className="lg:hidden rounded-2xl border border-border bg-bg-surface p-5 flex items-center justify-between gap-4">
+                    <div className="space-y-0.5">
+                      <p className="text-[17px] font-bold text-text-primary">
+                        Have 5 minutes?
+                      </p>
+                      <p className="text-sm text-text-secondary">
+                        Try a quick 4-question practice round.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleOpenPhonePractice}
+                      className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-primary-soft text-primary-soft-ink hover:bg-primary hover:text-white shrink-0"
+                    >
+                      Start quiz
+                    </button>
+                  </div>
                 </div>
 
-                {/* Desktop expandable detail column */}
-                {selectedMission && (
-                  <div
-                    key={selectedMission}
-                    className="hidden lg:block detail-panel-enter lg:sticky lg:top-6"
-                  >
-                    <MissionDetailPanel
-                      kind={selectedMission}
-                      sprint={sprint}
-                      profile={profile}
-                      isBusy={isBusy}
-                      hasVerifiedMilestone={hasVerifiedMilestone}
-                      learnChecklistDone={learnChecklistDone}
-                      projChecklistDone={projChecklistDone}
-                      onClose={() => setSelectedMission(null)}
-                      onToggleChecklist={onToggleChecklist}
-                      onOpenPhonePractice={handleOpenPhonePractice}
-                      onOpenVerify={onOpenVerify}
-                      onStartNextWeek={() =>
-                        void triggerReplan(
-                          `Student verified Week ${sprint.weekNumber}. Generate Week ${sprint.weekNumber + 1}.`,
-                          "week2"
-                        )
-                      }
-                      onOpenTeammatePitch={() => setTeammatePitchOpen(true)}
-                      onBrowseHackathons={() => {
-                        setSelectedMission(null);
-                        setActiveTab("hackathons");
-                      }}
-                    />
+                {/* Desktop Right Column (1/3, sticky): week progress, next action, Have 5 minutes?, Make it lighter */}
+                <aside className="hidden lg:block lg:col-span-4 lg:sticky lg:top-24 space-y-4">
+                  <div className="rounded-2xl border border-border bg-bg-surface p-6 space-y-5">
+                    <div className="space-y-2">
+                      <p className="text-[13px] font-semibold uppercase tracking-[0.06em] text-text-muted">
+                        Week progress
+                      </p>
+                      <p className="text-2xl font-bold text-text-primary tabular-nums">
+                        {weekDoneCount} of 3 done
+                      </p>
+                      <div className="h-2 w-full rounded-full bg-bg-subtle overflow-hidden">
+                        <div
+                          className="h-full w-full rounded-full bg-gradient-progress origin-left transition-transform duration-[var(--duration-base)] ease-[var(--ease-enter)]"
+                          style={{ transform: `scaleX(${weekDoneCount / 3})` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2.5 pt-2 border-t border-border">
+                      <p className="text-[13px] font-semibold uppercase tracking-[0.06em] text-text-muted">
+                        Next action
+                      </p>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={nextAction.run}
+                        className="btn-primary-hover w-full min-h-[48px] px-5 py-3 rounded-xl text-[17px] font-semibold bg-primary text-white hover:bg-primary-hover inline-flex items-center justify-center"
+                      >
+                        {nextAction.label}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => setReplanOpen(true)}
+                        className="w-full min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium border border-border bg-bg-surface text-text-secondary hover:bg-bg-subtle hover:text-text-primary"
+                      >
+                        Make it lighter
+                      </button>
+                    </div>
                   </div>
-                )}
+
+                  {/* Surfaced 5-minute quick practice card */}
+                  <div className="rounded-2xl border border-border bg-bg-surface p-6 space-y-3">
+                    <p className="text-[13px] font-semibold uppercase tracking-[0.06em] text-text-muted">
+                      Have 5 minutes?
+                    </p>
+                    <p className="text-[17px] font-bold text-text-primary leading-snug">
+                      Quick 4-question practice
+                    </p>
+                    <p className="text-sm text-text-secondary">
+                      Test your current level with instant explanations.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleOpenPhonePractice}
+                      className="w-full min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-primary-soft text-primary-soft-ink hover:bg-primary hover:text-white transition-colors duration-[var(--duration-fast)]"
+                    >
+                      Start 5-minute quiz
+                    </button>
+                  </div>
+                </aside>
               </div>
           </div>
         </div>
 
-        {/* Tab 2: My progress (prefetched & memoized) */}
+        {/* Tab 2: My progress (prefetched & memoized, 180ms cross-fade) */}
         <div
           aria-hidden={activeTab !== "progress"}
           inert={activeTab !== "progress"}
-          className={`transition-opacity duration-[var(--duration-base)] ease-[var(--ease-enter)] ${
+          className={`transition-opacity duration-[var(--duration-tab)] ease-[var(--ease-enter)] ${
             activeTab === "progress"
               ? "opacity-100"
               : "opacity-0 h-0 overflow-hidden pointer-events-none"
@@ -782,20 +816,15 @@ export function MissionControl({
             projectTitle={sprint.projectMilestone.title}
             currentWeek={sprint.weekNumber}
             logs={logs}
-            isBusy={isBusy}
-            profileNeedsPlanUpdate={profileNeedsPlanUpdate}
-            onSaveProfile={onSaveProfile}
-            onUpdatePlanFromProfile={onUpdatePlanFromProfile}
-            onDismissProfilePlanBanner={onDismissProfilePlanBanner}
             onGoToThisWeek={goToThisWeek}
           />
         </div>
 
-        {/* Tab 3: Hackathons (prefetched & memoized) */}
+        {/* Tab 3: Opportunities (prefetched & memoized, 180ms cross-fade) */}
         <div
           aria-hidden={activeTab !== "hackathons"}
           inert={activeTab !== "hackathons"}
-          className={`transition-opacity duration-[var(--duration-base)] ease-[var(--ease-enter)] ${
+          className={`transition-opacity duration-[var(--duration-tab)] ease-[var(--ease-enter)] ${
             activeTab === "hackathons"
               ? "opacity-100"
               : "opacity-0 h-0 overflow-hidden pointer-events-none"
@@ -808,22 +837,50 @@ export function MissionControl({
             onPinOpportunity={handlePinFromScout}
           />
         </div>
+
+        {/* Tab 4: Profile */}
+        <div
+          aria-hidden={activeTab !== "profile"}
+          inert={activeTab !== "profile"}
+          className={`transition-opacity duration-[var(--duration-tab)] ease-[var(--ease-enter)] ${
+            activeTab === "profile"
+              ? "opacity-100"
+              : "opacity-0 h-0 overflow-hidden pointer-events-none"
+          }`}
+        >
+          <div className="max-w-[720px] space-y-6">
+            <h1 className="text-[length:var(--text-h1)] font-bold text-text-primary leading-[1.15] tracking-[-0.02em]">
+              Profile
+            </h1>
+            {onSaveProfile && (
+              <ProfileCard
+                profile={profile}
+                isRefreshingPlan={isBusy}
+                needsPlanUpdate={profileNeedsPlanUpdate}
+                onSaveProfile={onSaveProfile}
+                onUpdatePlan={() => onUpdatePlanFromProfile?.()}
+                onDismissPlanBanner={() => onDismissProfilePlanBanner?.()}
+              />
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Change My Plan Sheet */}
       {replanOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-[var(--color-backdrop)] flex items-end sm:items-center justify-center p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="replan-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !isBusy) setReplanOpen(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Escape" && !isBusy) setReplanOpen(false);
-          }}
-        >
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-50 bg-[var(--color-backdrop)] flex items-end sm:items-center justify-center p-0 sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="replan-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !isBusy) setReplanOpen(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && !isBusy) setReplanOpen(false);
+            }}
+          >
           <div className="modal-enter w-full sm:max-w-lg rounded-t-[18px] sm:rounded-[18px] border border-border bg-bg-surface shadow-[var(--shadow-overlay)] overflow-hidden">
             <div className="px-6 py-4 border-b border-border flex items-center justify-between gap-3">
               <h2 id="replan-title" className="text-[length:var(--text-h2)] font-bold text-text-primary">
@@ -901,10 +958,11 @@ export function MissionControl({
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {selectedMission && activeTab === "this-week" && (
-        <MissionDetailMobileSheet
+        <MissionDetailModal
           kind={selectedMission}
           sprint={sprint}
           profile={profile}
@@ -932,9 +990,9 @@ export function MissionControl({
 
       {phonePractice && (
         <PhonePracticeModal
-          question={phonePractice.question}
-          explanation={phonePractice.explanation}
+          questions={phonePractice}
           onCorrectAnswer={handlePhonePracticeCorrect}
+          onPracticeAgain={handleOpenPhonePractice}
           onClose={() => setPhonePractice(null)}
         />
       )}

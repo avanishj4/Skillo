@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { LEVEL_LABELS, STREAM_META } from "@data/questions";
 import { FocusTopicSelector } from "@/components/FocusTopicSelector";
+import { ModalPortal } from "@/components/ModalPortal";
 import {
   createSkillCheckSession,
   IDK_OPTION_INDEX,
@@ -295,19 +296,20 @@ export function ProfileCard({
       </section>
 
       {editOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-[var(--color-backdrop)] flex items-end sm:items-center justify-center p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="edit-profile-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) closeModal();
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") closeModal();
-          }}
-        >
-          <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl border border-border bg-bg-surface shadow-[var(--shadow-overlay)] overflow-hidden max-h-[90vh] flex flex-col verify-pop">
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-50 bg-[var(--color-backdrop)] flex items-end sm:items-center justify-center p-0 sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-profile-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) closeModal();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") closeModal();
+            }}
+          >
+            <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl border border-border bg-bg-surface shadow-[var(--shadow-overlay)] overflow-hidden max-h-[90vh] flex flex-col modal-enter">
             <div className="px-6 py-4 border-b border-border flex items-center justify-between gap-3">
               <h2
                 id="edit-profile-title"
@@ -540,8 +542,9 @@ export function ProfileCard({
                 </button>
               </form>
             )}
+            </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </>
   );
