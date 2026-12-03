@@ -14,7 +14,6 @@ import {
   RotateCcw,
   X,
 } from "lucide-react";
-import { STREAM_META } from "@data/questions";
 import { Badge } from "@/components/ui/badge";
 import { AppModal } from "@/components/ui/modal";
 import { useCompass } from "@/components/CompassProvider";
