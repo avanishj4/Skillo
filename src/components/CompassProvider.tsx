@@ -423,7 +423,7 @@ export function CompassProvider({ children }: { children: ReactNode }) {
         setIsBusy(false);
       }
     },
-    [logs, persist, profile, sprint]
+    [completedDates, logs, persist, profile, scheduledDates, sprint, syncStreakForSprint]
   );
 
   const handleVerifyResult = useCallback(

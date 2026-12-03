@@ -18,10 +18,31 @@ const inter = Inter({
   display: "swap",
 });
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://skillo.vercel.app";
+
 export const metadata: Metadata = {
-  title: "Skillo",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: "Skillo — Weekly Career Mission",
+    template: "%s | Skillo",
+  },
   description:
     "Your weekly career mission, proven by what you ship. Built for engineering students.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "Skillo — Weekly Career Mission",
+    description:
+      "One learning focus, one project to ship, and one real opportunity fitted to your week.",
+    url: "/",
+    siteName: "Skillo",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "Skillo — Weekly Career Mission",
+    description:
+      "One learning focus, one project to ship, and one real opportunity fitted to your week.",
+  },
 };
 
 export default function RootLayout({
