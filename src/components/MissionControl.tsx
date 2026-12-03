@@ -5,11 +5,15 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { AnimatePresence } from "motion/react";
 import { AlertCircle, ArrowRight, Check, Share2, X } from "lucide-react";
-import {
-  DeckDetailModal,
-  type DeckDetailData,
-  type DetailChecklistRow,
+import type {
+  DeckDetailData,
+  DetailChecklistRow,
 } from "@/components/DeckDetailModal";
+
+const DeckDetailModal = dynamic(
+  () => import("@/components/DeckDetailModal").then((m) => m.DeckDetailModal),
+  { ssr: false }
+);
 import { Badge, DiffBadge } from "@/components/ui/badge";
 import { FanDeckCard, type DeckCard } from "@/components/ui/fan-deck-card";
 import { Indicator } from "@/components/ui/indicator";
@@ -174,9 +178,18 @@ export function MissionControl({
   );
   const todayEntries = todaySummary.tasks;
 
-  const learnChecklist = sprint.skillTask.checklist ?? [];
-  const projChecklist = sprint.projectMilestone.checklist ?? [];
-  const hackChecklist = sprint.matchedOpportunity.checklist ?? [];
+  const learnChecklist = useMemo(
+    () => sprint.skillTask.checklist ?? [],
+    [sprint.skillTask.checklist]
+  );
+  const projChecklist = useMemo(
+    () => sprint.projectMilestone.checklist ?? [],
+    [sprint.projectMilestone.checklist]
+  );
+  const hackChecklist = useMemo(
+    () => sprint.matchedOpportunity.checklist ?? [],
+    [sprint.matchedOpportunity.checklist]
+  );
 
   const todayDoneCount = todaySummary.completedCount;
   const todayTotalCount = todaySummary.totalCount;

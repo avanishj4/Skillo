@@ -5,16 +5,24 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { AnimatePresence } from "motion/react";
 import { useCompass } from "@/components/CompassProvider";
-import { JourneyTimeline } from "@/components/JourneyTimeline";
 import { ProfileCard } from "@/components/ProfileCard";
 import { ProgressMetricCard } from "@/components/ProgressMetricCard";
-import { QuizHistoryCard } from "@/components/QuizHistoryCard";
 import { StreakCard } from "@/components/StreakCard";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import {
   getPhonePracticeSession,
   type PhonePracticeResult,
 } from "@/lib/phone-practice";
+
+const JourneyTimeline = dynamic(
+  () => import("@/components/JourneyTimeline").then((m) => m.JourneyTimeline),
+  { ssr: false }
+);
+
+const QuizHistoryCard = dynamic(
+  () => import("@/components/QuizHistoryCard").then((m) => m.QuizHistoryCard),
+  { ssr: false }
+);
 
 const PhonePracticeModal = dynamic(
   () =>
