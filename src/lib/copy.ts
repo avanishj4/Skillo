@@ -83,14 +83,35 @@ export function computeHackathonFit(
   };
 }
 
-export function isUrgentDeadline(deadline: string): boolean {
-  const lower = deadline.toLowerCase();
-  if (/today|tomorrow/.test(lower)) return true;
-  const match = lower.match(/\b([1-3])\s*day/);
-  return Boolean(match);
+function resolveDeadlineIso(input: string | Pick<MatchedOpportunity, "deadline" | "deadlineAt">): string | undefined {
+  return typeof input === "string" ? undefined : input.deadlineAt;
 }
 
-export function getDeadlineDays(deadline: string): number {
+export function isExpiredOpportunity(
+  input: string | Pick<MatchedOpportunity, "deadline" | "deadlineAt">,
+  nowMs: number = Date.now()
+): boolean {
+  const iso = resolveDeadlineIso(input);
+  if (!iso) return false;
+  const parsed = Date.parse(iso);
+  if (Number.isNaN(parsed)) return false;
+  return parsed <= nowMs;
+}
+
+export function getDeadlineDays(
+  input: string | Pick<MatchedOpportunity, "deadline" | "deadlineAt">,
+  nowMs: number = Date.now()
+): number {
+  const iso = resolveDeadlineIso(input);
+  if (iso) {
+    const parsed = Date.parse(iso);
+    if (!Number.isNaN(parsed)) {
+      const diffMs = parsed - nowMs;
+      if (diffMs <= 0) return -1;
+      return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+    }
+  }
+  const deadline = typeof input === "string" ? input : input.deadline;
   const lower = deadline.toLowerCase().trim();
   if (/today/.test(lower)) return 0;
   if (/tomorrow/.test(lower)) return 1;
@@ -101,13 +122,61 @@ export function getDeadlineDays(deadline: string): number {
   return 999;
 }
 
-export function formatDeadlineLabel(deadline: string): string {
+export function isUrgentDeadline(
+  input: string | Pick<MatchedOpportunity, "deadline" | "deadlineAt">,
+  nowMs: number = Date.now()
+): boolean {
+  if (isExpiredOpportunity(input, nowMs)) return false;
+  const iso = resolveDeadlineIso(input);
+  if (iso) {
+    const days = getDeadlineDays(input, nowMs);
+    return days >= 0 && days <= 3;
+  }
+  const deadline = typeof input === "string" ? input : input.deadline;
+  const lower = deadline.toLowerCase();
+  if (/today|tomorrow/.test(lower)) return true;
+  const match = lower.match(/\b([1-3])\s*day/);
+  return Boolean(match);
+}
+
+export function formatDeadlineLabel(
+  input: string | Pick<MatchedOpportunity, "deadline" | "deadlineAt">,
+  nowMs: number = Date.now()
+): string {
+  if (isExpiredOpportunity(input, nowMs)) {
+    return "Closed";
+  }
+  const iso = resolveDeadlineIso(input);
+  if (iso) {
+    const days = getDeadlineDays(input, nowMs);
+    if (days === 0) return "Closes today";
+    if (days === 1) return "Closes tomorrow";
+    if (days > 1 && days < 999) return `Closes in ${days} days`;
+  }
+  const deadline = typeof input === "string" ? input : input.deadline;
   const trimmed = deadline.trim();
   if (/^in\s+\d+/i.test(trimmed)) {
     return `Closes ${trimmed.toLowerCase()}`;
   }
   if (/^closes/i.test(trimmed)) return trimmed;
   return `Closes: ${trimmed}`;
+}
+
+export function formatExactDeadline(
+  input: Pick<MatchedOpportunity, "deadline" | "deadlineAt">
+): string {
+  if (!input.deadlineAt) return input.deadline;
+  const parsed = new Date(input.deadlineAt);
+  if (Number.isNaN(parsed.getTime())) return input.deadline;
+  const formatted = new Intl.DateTimeFormat("en-IN", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(parsed);
+  return formatted;
 }
 
 /**

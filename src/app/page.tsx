@@ -22,6 +22,7 @@ export default function HomePage() {
     handleMoveTaskToTomorrow,
     applySprintModification,
     addQuizAttempt,
+    setShowDiagnostic,
   } = useCompass();
 
   return (
@@ -53,6 +54,7 @@ export default function HomePage() {
             applySprintModification(nextSprint, "Made today's plan lighter")
           }
           onQuizComplete={addQuizAttempt}
+          onStartOwnPlan={() => setShowDiagnostic(true)}
         />
       )}
     </WorkspaceShell>

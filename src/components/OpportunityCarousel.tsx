@@ -8,6 +8,7 @@ import { Indicator } from "@/components/ui/indicator";
 import {
   computeHackathonFit,
   formatDeadlineLabel,
+  isExpiredOpportunity,
   isUrgentDeadline,
 } from "@/lib/copy";
 import { CARD_SPRING, prefersReducedMotion } from "@/lib/motion";
@@ -67,7 +68,9 @@ export const OpportunityCarousel = memo(function OpportunityCarousel({
           No {section === "hackathon" ? "hackathons" : "internships"} here yet
         </p>
         <p className="text-[16px] text-text-secondary">
-          Add an opportunity above or switch tabs to browse.
+          {section === "internship"
+            ? "Add an internship link or screenshot above to track prep hours and fit."
+            : "Add an opportunity above or switch tabs to browse."}
         </p>
       </div>
     );
@@ -157,7 +160,8 @@ export const OpportunityCarousel = memo(function OpportunityCarousel({
 
           const isCenter = offset === 0;
           const oppType = opp.type ?? section;
-          const urgent = isUrgentDeadline(opp.deadline);
+          const expired = isExpiredOpportunity(opp);
+          const urgent = !expired && isUrgentDeadline(opp);
           const fit = computeHackathonFit(opp, profile);
           const isPinned = opp.id === pinnedId;
 
@@ -272,8 +276,13 @@ export const OpportunityCarousel = memo(function OpportunityCarousel({
                         : "bg-bg-surface text-text-primary"
                   }
                 >
-                  {formatDeadlineLabel(opp.deadline)}
+                  {formatDeadlineLabel(opp)}
                 </Badge>
+                {opp.source === "cache" && (
+                  <span className="text-[11px] font-semibold opacity-80">
+                    Sample
+                  </span>
+                )}
 
                 {isCenter && (
                   <span

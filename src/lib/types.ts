@@ -136,6 +136,10 @@ export interface MatchedOpportunity {
   title: string;
   platform: string;
   deadline: string;
+  deadlineAt?: string;
+  eligibility?: string;
+  format?: string;
+  lastVerified?: string;
   readinessPct: number;
   fitReason: string;
   url: string;

@@ -8,9 +8,17 @@
     "fitReason": "Beginner-friendly Python + Gemini track; matches a weekend single-tool deliverable.",
     "url": "https://unstop.com/hackathons",
     "source": "cache",
-    "tags": ["AI/ML", "Beginner", "Solo/Team"],
+    "tags": [
+      "AI/ML",
+      "Beginner",
+      "Solo/Team"
+    ],
     "beginnerFriendly": true,
-    "teamSize": "1-3"
+    "teamSize": "1-3",
+    "deadlineAt": "2026-12-09T23:59:00+05:30",
+    "eligibility": "Open to undergraduate & beginner student builders",
+    "format": "Online",
+    "lastVerified": "2026-12-03"
   },
   {
     "id": "devfolio-gen-ai-weekend",
@@ -21,9 +29,17 @@
     "fitReason": "Judged on working prototype + GitHub README clarity rather than model scale.",
     "url": "https://devfolio.co/hackathons",
     "source": "cache",
-    "tags": ["GenAI", "Full-Stack", "Weekend"],
+    "tags": [
+      "GenAI",
+      "Full-Stack",
+      "Weekend"
+    ],
     "beginnerFriendly": true,
-    "teamSize": "1-4"
+    "teamSize": "1-4",
+    "deadlineAt": "2026-12-12T23:59:00+05:30",
+    "eligibility": "Open to undergraduate & beginner student builders",
+    "format": "Online",
+    "lastVerified": "2026-12-03"
   },
   {
     "id": "sih-prep-campus-round",
@@ -34,9 +50,17 @@
     "fitReason": "High fit for college-problem micro-tools (attendance, notes RAG, timetable helpers).",
     "url": "https://www.sih.gov.in/",
     "source": "cache",
-    "tags": ["Campus", "Python", "Team"],
+    "tags": [
+      "Campus",
+      "Python",
+      "Team"
+    ],
     "beginnerFriendly": true,
-    "teamSize": "2-6"
+    "teamSize": "2-6",
+    "deadlineAt": "2026-12-17T23:59:00+05:30",
+    "eligibility": "Open to undergraduate & beginner student builders",
+    "format": "Online",
+    "lastVerified": "2026-12-03"
   },
   {
     "id": "mlh-first-hack",
@@ -47,9 +71,17 @@
     "fitReason": "Zero-prerequisite mini-challenges ideal for shipping your first public GitHub repo.",
     "url": "https://mlh.io/seasons/2026/events",
     "source": "cache",
-    "tags": ["Beginner", "Git", "Global"],
+    "tags": [
+      "Beginner",
+      "Git",
+      "Global"
+    ],
     "beginnerFriendly": true,
-    "teamSize": "1-4"
+    "teamSize": "1-4",
+    "deadlineAt": "2026-12-08T23:59:00+05:30",
+    "eligibility": "Open to undergraduate & beginner student builders",
+    "format": "Online",
+    "lastVerified": "2026-12-03"
   },
   {
     "id": "kaggle-titanic-playground",
@@ -60,9 +92,17 @@
     "fitReason": "Clean CSV baseline lets you practice Pandas + train/val splits in 4 hours.",
     "url": "https://www.kaggle.com/competitions",
     "source": "cache",
-    "tags": ["Data", "Pandas", "Solo"],
+    "tags": [
+      "Data",
+      "Pandas",
+      "Solo"
+    ],
     "beginnerFriendly": true,
-    "teamSize": "1"
+    "teamSize": "1",
+    "deadlineAt": "2026-12-15T23:59:00+05:30",
+    "eligibility": "Open to undergraduate & beginner student builders",
+    "format": "Online",
+    "lastVerified": "2026-12-03"
   },
   {
     "id": "unstop-data-pulse",
@@ -73,9 +113,17 @@
     "fitReason": "Focuses on exploratory data analysis and clear visual storytelling over deep math.",
     "url": "https://unstop.com/competitions",
     "source": "cache",
-    "tags": ["Analytics", "SQL", "Pandas"],
+    "tags": [
+      "Analytics",
+      "SQL",
+      "Pandas"
+    ],
     "beginnerFriendly": true,
-    "teamSize": "1-3"
+    "teamSize": "1-3",
+    "deadlineAt": "2026-12-14T23:59:00+05:30",
+    "eligibility": "Open to undergraduate & beginner student builders",
+    "format": "Online",
+    "lastVerified": "2026-12-03"
   },
   {
     "id": "devfolio-campus-os",
@@ -86,9 +134,17 @@
     "fitReason": "Specifically rewards first-year builders solving tier-2/3 college workflow friction.",
     "url": "https://devfolio.co/hackathons",
     "source": "cache",
-    "tags": ["Full-Stack", "Beginner", "India"],
+    "tags": [
+      "Full-Stack",
+      "Beginner",
+      "India"
+    ],
     "beginnerFriendly": true,
-    "teamSize": "1-3"
+    "teamSize": "1-3",
+    "deadlineAt": "2026-12-11T23:59:00+05:30",
+    "eligibility": "Open to undergraduate & beginner student builders",
+    "format": "Online",
+    "lastVerified": "2026-12-03"
   },
   {
     "id": "mlh-ai-api-weekend",
@@ -99,9 +155,17 @@
     "fitReason": "48-hour format centered on wrapping one structured LLM API call in a clean UI.",
     "url": "https://mlh.io/",
     "source": "cache",
-    "tags": ["API", "TypeScript", "AI"],
+    "tags": [
+      "API",
+      "TypeScript",
+      "AI"
+    ],
     "beginnerFriendly": true,
-    "teamSize": "1-4"
+    "teamSize": "1-4",
+    "deadlineAt": "2026-12-13T23:59:00+05:30",
+    "eligibility": "Open to undergraduate & beginner student builders",
+    "format": "Online",
+    "lastVerified": "2026-12-03"
   },
   {
     "id": "unstop-python-foundations",
@@ -112,9 +176,17 @@
     "fitReason": "Short 3-hour coding sprint to sharpen core Python fluency under time limits.",
     "url": "https://unstop.com/hackathons",
     "source": "cache",
-    "tags": ["Python", "Logic", "Solo"],
+    "tags": [
+      "Python",
+      "Logic",
+      "Solo"
+    ],
     "beginnerFriendly": true,
-    "teamSize": "1"
+    "teamSize": "1",
+    "deadlineAt": "2026-12-07T23:59:00+05:30",
+    "eligibility": "Open to undergraduate & beginner student builders",
+    "format": "Online",
+    "lastVerified": "2026-12-03"
   },
   {
     "id": "kaggle-eda-notebook",
@@ -125,9 +197,17 @@
     "fitReason": "Publishable notebook milestone that directly strengthens your Data/ML portfolio.",
     "url": "https://www.kaggle.com/datasets",
     "source": "cache",
-    "tags": ["EDA", "Python", "Portfolio"],
+    "tags": [
+      "EDA",
+      "Python",
+      "Portfolio"
+    ],
     "beginnerFriendly": true,
-    "teamSize": "1"
+    "teamSize": "1",
+    "deadlineAt": "2026-12-21T23:59:00+05:30",
+    "eligibility": "Open to undergraduate & beginner student builders",
+    "format": "Online",
+    "lastVerified": "2026-12-03"
   },
   {
     "id": "devfolio-open-source-101",
@@ -138,9 +218,17 @@
     "fitReason": "Teaches branching, clean commits, and issue PRs with mentor review.",
     "url": "https://devfolio.co/",
     "source": "cache",
-    "tags": ["Git", "Open Source", "Beginner"],
+    "tags": [
+      "Git",
+      "Open Source",
+      "Beginner"
+    ],
     "beginnerFriendly": true,
-    "teamSize": "1-2"
+    "teamSize": "1-2",
+    "deadlineAt": "2026-12-18T23:59:00+05:30",
+    "eligibility": "Open to undergraduate & beginner student builders",
+    "format": "Online",
+    "lastVerified": "2026-12-03"
   },
   {
     "id": "sih-ai-edtech-mini",
@@ -151,9 +239,17 @@
     "fitReason": "Team-friendly weekend format ideal for study-assistant and quiz-generator prototypes.",
     "url": "https://www.sih.gov.in/",
     "source": "cache",
-    "tags": ["EdTech", "AI/ML", "Team"],
+    "tags": [
+      "EdTech",
+      "AI/ML",
+      "Team"
+    ],
     "beginnerFriendly": true,
-    "teamSize": "2-4"
+    "teamSize": "2-4",
+    "deadlineAt": "2026-12-10T23:59:00+05:30",
+    "eligibility": "Open to undergraduate & beginner student builders",
+    "format": "Online",
+    "lastVerified": "2026-12-03"
   },
   {
     "id": "unstop-fullstack-starter",
@@ -164,8 +260,16 @@
     "fitReason": "Rewards Next.js + Tailwind prototypes with clear problem statements.",
     "url": "https://unstop.com/hackathons",
     "source": "cache",
-    "tags": ["Next.js", "Tailwind", "AI"],
+    "tags": [
+      "Next.js",
+      "Tailwind",
+      "AI"
+    ],
     "beginnerFriendly": true,
-    "teamSize": "1-3"
+    "teamSize": "1-3",
+    "deadlineAt": "2026-12-16T23:59:00+05:30",
+    "eligibility": "Open to undergraduate & beginner student builders",
+    "format": "Online",
+    "lastVerified": "2026-12-03"
   }
 ]

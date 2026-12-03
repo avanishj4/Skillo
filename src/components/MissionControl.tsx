@@ -72,6 +72,7 @@ interface MissionControlProps {
   ) => void;
   onApplyLighterPlan?: (nextSprint: WeeklySprint) => void;
   onQuizComplete?: (attempt: QuizAttempt) => void;
+  onStartOwnPlan?: () => void;
 }
 
 function DeckArtMetric({
@@ -147,6 +148,7 @@ export function MissionControl({
   onMoveTaskToTomorrow,
   onApplyLighterPlan,
   onQuizComplete,
+  onStartOwnPlan,
 }: MissionControlProps) {
   const router = useRouter();
   const [expandedCardId, setExpandedCardId] = useState<DeckCardId | null>(null);
@@ -536,6 +538,10 @@ export function MissionControl({
             <h1 className="text-[length:var(--text-h1)] font-bold text-text-primary leading-[1.12] tracking-[-0.02em]">
               Your plan for this week
             </h1>
+            <p className="text-sm text-text-secondary max-w-[60ch]">
+              <span className="font-semibold text-text-primary">Why this plan:</span>{" "}
+              {formatWhyForYou(sprint.skillTask.why, profile, "learn")}
+            </p>
           </div>
 
           <div className="flex items-center gap-2 lg:hidden">
@@ -549,6 +555,28 @@ export function MissionControl({
             </button>
           </div>
         </div>
+
+        {profile.id === "aarav-demo-01" && (
+          <div className="rounded-2xl bg-periwinkle-soft px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Badge tone="periwinkle" size="sm">
+                Sample plan
+              </Badge>
+              <p className="text-sm text-text-secondary">
+                Level {profile.level ?? 2} chosen from a 4-question skill check (2/4) and Python repo check.
+              </p>
+            </div>
+            {onStartOwnPlan && (
+              <button
+                type="button"
+                onClick={onStartOwnPlan}
+                className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green shrink-0"
+              >
+                Use my own details
+              </button>
+            )}
+          </div>
+        )}
 
         {streakCelebrationVisible && (
           <div

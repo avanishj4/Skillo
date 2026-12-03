@@ -9,10 +9,22 @@
     "fitReason": "Build and evaluate small Python/LLM pipelines with clean data splitting and prompt evaluation.",
     "url": "https://www.sarvam.ai/careers",
     "source": "cache",
-    "tags": ["AI/ML", "Python", "Data"],
-    "requiredSkills": ["Python data pipelines", "Train/val evaluation", "Structured JSON prompting"],
+    "tags": [
+      "AI/ML",
+      "Python",
+      "Data"
+    ],
+    "requiredSkills": [
+      "Python data pipelines",
+      "Train/val evaluation",
+      "Structured JSON prompting"
+    ],
     "whoFor": "Students with 1-2 clean Python projects and fundamentals in data preprocessing",
-    "whatToPrepare": "A GitHub repo demonstrating clean data parsing or structured LLM output evaluation."
+    "whatToPrepare": "A GitHub repo demonstrating clean data parsing or structured LLM output evaluation.",
+    "deadlineAt": "2026-12-11T23:59:00+05:30",
+    "eligibility": "Students with 1-2 clean Python projects and fundamentals in data preprocessing",
+    "format": "Hybrid / Remote (India)",
+    "lastVerified": "2026-12-03"
   },
   {
     "id": "razorpay-frontend-intern",
@@ -24,10 +36,22 @@
     "fitReason": "Craft accessible payment UI flows with TypeScript, responsive layouts, and clean state management.",
     "url": "https://razorpay.com/jobs/",
     "source": "cache",
-    "tags": ["Web", "TypeScript", "React"],
-    "requiredSkills": ["TypeScript & React hooks", "Accessible form validation", "Responsive CSS layout"],
+    "tags": [
+      "Web",
+      "TypeScript",
+      "React"
+    ],
+    "requiredSkills": [
+      "TypeScript & React hooks",
+      "Accessible form validation",
+      "Responsive CSS layout"
+    ],
     "whoFor": "Web builders comfortable with React components and REST/JSON APIs",
-    "whatToPrepare": "One deployed web app with keyboard-accessible forms and clean README."
+    "whatToPrepare": "One deployed web app with keyboard-accessible forms and clean README.",
+    "deadlineAt": "2026-12-08T23:59:00+05:30",
+    "eligibility": "Web builders comfortable with React components and REST/JSON APIs",
+    "format": "Hybrid / Remote (India)",
+    "lastVerified": "2026-12-03"
   },
   {
     "id": "postman-api-student-intern",
@@ -39,10 +63,22 @@
     "fitReason": "Design, test, and document reliable REST APIs with schema validation and automated checks.",
     "url": "https://www.postman.com/company/careers/",
     "source": "cache",
-    "tags": ["Backend", "API", "Testing"],
-    "requiredSkills": ["REST API design", "Automated endpoint testing", "JSON schema validation"],
+    "tags": [
+      "Backend",
+      "API",
+      "Testing"
+    ],
+    "requiredSkills": [
+      "REST API design",
+      "Automated endpoint testing",
+      "JSON schema validation"
+    ],
     "whoFor": "Students interested in backend tooling, API reliability, and developer experience",
-    "whatToPrepare": "A small backend API repo with Vitest/Jest tests and clear API examples."
+    "whatToPrepare": "A small backend API repo with Vitest/Jest tests and clear API examples.",
+    "deadlineAt": "2026-12-14T23:59:00+05:30",
+    "eligibility": "Students interested in backend tooling, API reliability, and developer experience",
+    "format": "Hybrid / Remote (India)",
+    "lastVerified": "2026-12-03"
   },
   {
     "id": "zepto-data-analytics-intern",
@@ -54,10 +90,22 @@
     "fitReason": "Analyze delivery and demand cohorts using SQL, Pandas, and clear metric summaries.",
     "url": "https://www.zeptonow.com/careers",
     "source": "cache",
-    "tags": ["Data", "SQL", "Pandas"],
-    "requiredSkills": ["SQL joins & window queries", "Pandas cohort analysis", "Metric storytelling"],
+    "tags": [
+      "Data",
+      "SQL",
+      "Pandas"
+    ],
+    "requiredSkills": [
+      "SQL joins & window queries",
+      "Pandas cohort analysis",
+      "Metric storytelling"
+    ],
     "whoFor": "AI & Data students who enjoy turning raw CSVs into actionable decisions",
-    "whatToPrepare": "One exploratory analysis notebook or CLI report on a public dataset."
+    "whatToPrepare": "One exploratory analysis notebook or CLI report on a public dataset.",
+    "deadlineAt": "2026-12-06T23:59:00+05:30",
+    "eligibility": "AI & Data students who enjoy turning raw CSVs into actionable decisions",
+    "format": "Hybrid / Remote (India)",
+    "lastVerified": "2026-12-03"
   },
   {
     "id": "browserstack-security-intern",
@@ -69,10 +117,22 @@
     "fitReason": "Audit web endpoints for auth boundaries, input sanitization, and dependency hygiene.",
     "url": "https://www.browserstack.com/careers",
     "source": "cache",
-    "tags": ["Security", "Web", "Testing"],
-    "requiredSkills": ["OWASP Top 10 fundamentals", "Input validation & auth checks", "HTTP traffic inspection"],
+    "tags": [
+      "Security",
+      "Web",
+      "Testing"
+    ],
+    "requiredSkills": [
+      "OWASP Top 10 fundamentals",
+      "Input validation & auth checks",
+      "HTTP traffic inspection"
+    ],
     "whoFor": "Cybersecurity learners ready to inspect real web request/response flows",
-    "whatToPrepare": "Write a short security checklist audit on one of your own sample apps."
+    "whatToPrepare": "Write a short security checklist audit on one of your own sample apps.",
+    "deadlineAt": "2026-12-17T23:59:00+05:30",
+    "eligibility": "Cybersecurity learners ready to inspect real web request/response flows",
+    "format": "Hybrid / Remote (India)",
+    "lastVerified": "2026-12-03"
   },
   {
     "id": "groww-fullstack-intern",
@@ -84,9 +144,21 @@
     "fitReason": "Ship end-to-end user-facing features across TypeScript UI and reliable API handlers.",
     "url": "https://groww.in/careers",
     "source": "cache",
-    "tags": ["Full-Stack", "TypeScript", "Next.js"],
-    "requiredSkills": ["Next.js App Router", "API error handling", "Clean state persistence"],
+    "tags": [
+      "Full-Stack",
+      "TypeScript",
+      "Next.js"
+    ],
+    "requiredSkills": [
+      "Next.js App Router",
+      "API error handling",
+      "Clean state persistence"
+    ],
     "whoFor": "Students building practical end-to-end web tools",
-    "whatToPrepare": "One working full-stack repo showing loading, empty, and error states."
+    "whatToPrepare": "One working full-stack repo showing loading, empty, and error states.",
+    "deadlineAt": "2026-12-12T23:59:00+05:30",
+    "eligibility": "Students building practical end-to-end web tools",
+    "format": "Hybrid / Remote (India)",
+    "lastVerified": "2026-12-03"
   }
 ]

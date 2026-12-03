@@ -26,7 +26,9 @@ import {
   buildTeammatePitch,
   computeHackathonFit,
   formatDeadlineLabel,
+  formatExactDeadline,
   getDeadlineDays,
+  isExpiredOpportunity,
   isUrgentDeadline,
 } from "@/lib/copy";
 import {
@@ -414,13 +416,18 @@ export function OpportunitiesView({
                 <Indicator
                   kind="deadline"
                   tone={
-                    isUrgentDeadline(selectedOpp.deadline)
+                    !isExpiredOpportunity(selectedOpp) && isUrgentDeadline(selectedOpp)
                       ? "urgent"
                       : "slate-soft"
                   }
-                  label={formatDeadlineLabel(selectedOpp.deadline)}
+                  label={formatDeadlineLabel(selectedOpp)}
                   size="sm"
                 />
+                {selectedOpp.source === "cache" && (
+                  <Badge tone="slate-soft" size="sm">
+                    Sample catalog
+                  </Badge>
+                )}
                 <Indicator
                   kind="status"
                   tone="periwinkle-soft"
@@ -517,6 +524,45 @@ export function OpportunitiesView({
               <p className="text-[17px] text-text-secondary leading-relaxed">
                 {selectedOpp.fitReason}
               </p>
+            </section>
+
+            <section className="rounded-2xl bg-slate-soft p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div>
+                <p className="font-semibold text-text-primary">Deadline</p>
+                <p className="text-text-secondary">
+                  {formatExactDeadline(selectedOpp)}
+                </p>
+              </div>
+              {selectedOpp.format && (
+                <div>
+                  <p className="font-semibold text-text-primary">Format</p>
+                  <p className="text-text-secondary">{selectedOpp.format}</p>
+                </div>
+              )}
+              {(selectedOpp.eligibility || selectedOpp.whoFor) && (
+                <div>
+                  <p className="font-semibold text-text-primary">Eligibility</p>
+                  <p className="text-text-secondary">
+                    {selectedOpp.eligibility || selectedOpp.whoFor}
+                  </p>
+                </div>
+              )}
+              <div>
+                <p className="font-semibold text-text-primary">Source &amp; verified</p>
+                <p className="text-text-secondary">
+                  <a
+                    href={selectedOpp.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline hover:text-text-primary"
+                  >
+                    Official listing
+                  </a>
+                  {selectedOpp.lastVerified
+                    ? ` · Verified ${selectedOpp.lastVerified}`
+                    : ""}
+                </p>
+              </div>
             </section>
 
             {selectedOpp.whoFor && (

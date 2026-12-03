@@ -31,7 +31,7 @@ export function LandingView({
               onClick={onStartDiagnostic}
               className="btn-primary-hover min-h-[54px] px-8 py-3.5 rounded-2xl text-[17px] font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2.5"
             >
-              <span>Start your plan</span>
+              <span>Build my weekly plan</span>
               <ArrowRight className="w-5 h-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             </button>
 
@@ -42,6 +42,29 @@ export function LandingView({
             >
               Try a sample plan
             </button>
+          </div>
+
+          <div className="pt-2 space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.06em] text-text-muted">
+              How it works
+            </p>
+            <ol className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-sm text-text-secondary">
+              <li className="rounded-xl bg-bg-surface px-3.5 py-2.5">
+                <span className="font-semibold text-text-primary">1. Goal &amp; hours:</span>{" "}
+                Quick 4-step skill check.
+              </li>
+              <li className="rounded-xl bg-bg-surface px-3.5 py-2.5">
+                <span className="font-semibold text-text-primary">2. Weekly plan:</span>{" "}
+                Daily tasks fitted to your week.
+              </li>
+              <li className="rounded-xl bg-bg-surface px-3.5 py-2.5">
+                <span className="font-semibold text-text-primary">3. Ship &amp; match:</span>{" "}
+                Track streaks and opportunities.
+              </li>
+            </ol>
+            <p className="text-xs text-text-muted">
+              Your plan and progress are saved automatically on this device.
+            </p>
           </div>
         </div>
 
