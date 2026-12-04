@@ -125,10 +125,16 @@ export function RoadmapModal({
     </div>
   );
 
+  const goalText = roadmap.goal?.trim();
+
   return (
     <AppModal
       title="Your roadmap"
-      subtitle={`${roadmap.weeklyHours} hrs/week · Tap any month to open weeks`}
+      subtitle={
+        goalText
+          ? `${goalText} · ${roadmap.weeklyHours} hrs/week`
+          : `${roadmap.weeklyHours} hrs/week · Tap any month to open weeks`
+      }
       headerTone="periwinkle-soft"
       size="xl"
       fullScreenMobile

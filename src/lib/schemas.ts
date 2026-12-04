@@ -80,6 +80,7 @@ export const StudentProfileSchema = z
         z.literal(12),
       ])
       .optional(),
+    streamLabel: z.string().optional(),
     goal: z.string().optional(),
     hoursPerWeek: z.number().min(1).max(40).optional(),
     level: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
@@ -252,6 +253,7 @@ export const RoadmapMonthSchema = z.object({
 /** Top-level Roadmap schema guarding localStorage hydration. */
 export const RoadmapSchema = z.object({
   id: z.string().min(1),
+  goal: z.string().optional(),
   topics: z.array(z.string()),
   includeProjects: z.boolean(),
   includeHackathons: z.boolean(),

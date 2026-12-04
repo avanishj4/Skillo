@@ -210,6 +210,101 @@ const TOPIC_TEMPLATES: Record<string, TopicPhaseTemplate> = {
   },
 };
 
+function getDayThemesForTopic(topic: string): string[] {
+  const lower = topic.toLowerCase();
+  if (/ai|ml|machine\s*learning|deep\s*learning|data\s*science/.test(lower)) {
+    return [
+      "Linear regression intuition",
+      "Train/test split and data leakage",
+      "Feature scaling and baseline models",
+      "Your first evaluation notebook",
+      "Error analysis and model tuning",
+    ];
+  }
+  if (/c\+\+|cpp/.test(lower)) {
+    return [
+      "Vectors, strings, and references",
+      "Maps, sets, and frequency counting",
+      "Custom sorting and comparators",
+      "Pointers, stack, and heap memory",
+      "Classes and clean C++ CLI build",
+    ];
+  }
+  if (/dsa|algorithm|data\s*structure/.test(lower)) {
+    return [
+      "Two-pointer array patterns",
+      "Sliding window and prefix sums",
+      "Stacks, queues, and monotonic tricks",
+      "Recursion and tree traversals",
+      "Timed mixed drills and complexity",
+    ];
+  }
+  if (/python/.test(lower)) {
+    return [
+      "Lists, dicts, and comprehensions",
+      "JSON, CSV files, and error handling",
+      "Clean functions and modules",
+      "Writing pytest unit assertions",
+      "Shipping a Python CLI script",
+    ];
+  }
+  if (/react|next|javascript|typescript|web/.test(lower)) {
+    return [
+      `${topic} components and state`,
+      `Handling events and async data in ${topic}`,
+      `Form validation and edge states`,
+      `Testing ${topic} UI interactions`,
+      `Shipping a responsive ${topic} feature`,
+    ];
+  }
+  if (/sql|database/.test(lower)) {
+    return [
+      "SELECT, filtering, and sorting",
+      "GROUP BY and aggregate summaries",
+      "INNER and LEFT JOIN patterns",
+      "Subqueries, CTEs, and window basics",
+      "Querying a realistic dataset",
+    ];
+  }
+  if (/security|cyber|linux|networking|bash/.test(lower)) {
+    return [
+      `${topic} command-line essentials`,
+      `Inspecting requests, ports, and logs`,
+      `Common vulnerabilities and input checks`,
+      `Automating checks with a short script`,
+      `Hardening a sample service`,
+    ];
+  }
+  return [
+    `${topic} mental model and setup`,
+    `Hands-on ${topic} guided drills`,
+    `Common ${topic} patterns and pitfalls`,
+    `Applying ${topic} to a mini-build`,
+    `Reviewing edge cases in ${topic}`,
+  ];
+}
+
+/**
+ * Ensures no two consecutive days in a week share the same theme text,
+ * regenerating any duplicate with a specific topic-grounded fallback.
+ */
+export function validateConsecutiveDayThemes(
+  days: RoadmapDay[],
+  topic: string
+): RoadmapDay[] {
+  const pool = getDayThemesForTopic(topic);
+  return days.map((day, idx) => {
+    if (idx === 0) return day;
+    const prevTheme = days[idx - 1]?.theme?.trim().toLowerCase();
+    const curTheme = day.theme.trim().toLowerCase();
+    if (curTheme && curTheme !== prevTheme) return day;
+    const replacement =
+      pool.find((candidate) => candidate.toLowerCase() !== prevTheme) ??
+      `${topic}: Day ${day.dayNumber} practice`;
+    return { ...day, theme: replacement };
+  });
+}
+
 function getTemplateForTopic(topic: string): TopicPhaseTemplate {
   const exact = TOPIC_TEMPLATES[topic];
   if (exact) return exact;
@@ -219,6 +314,7 @@ function getTemplateForTopic(topic: string): TopicPhaseTemplate {
   );
   if (matchedKey) return TOPIC_TEMPLATES[matchedKey];
 
+  const themes = getDayThemesForTopic(topic);
   return {
     monthTitleSuffix: `${topic} Fluency`,
     monthGoal: `Build practical confidence in ${topic} through guided drills and small builds.`,
@@ -228,34 +324,32 @@ function getTemplateForTopic(topic: string): TopicPhaseTemplate {
       `Apply ${topic} to a focused mini-deliverable`,
       `Review ${topic} edge cases and consolidate notes`,
     ],
-    dayTemplates: [
-      {
-        theme: `${topic} core concepts`,
-        tasks: [
-          {
-            text: `Study core ${topic} fundamentals and run 2 small examples`,
-            easierText: `Read a 10-minute ${topic} primer and run 1 example`,
-            difficulty: "easy",
-            optional: false,
-            weight: 0.35,
-          },
-          {
-            text: `Complete a hands-on ${topic} exercise from scratch`,
-            easierText: `Modify an existing ${topic} starter snippet`,
-            difficulty: "hard",
-            optional: false,
-            weight: 0.45,
-          },
-          {
-            text: `Summarise 3 key ${topic} takeaways in your notes`,
-            easierText: `Write 1 takeaway from today's ${topic} session`,
-            difficulty: "easy",
-            optional: true,
-            weight: 0.2,
-          },
-        ],
-      },
-    ],
+    dayTemplates: themes.map((theme, idx) => ({
+      theme,
+      tasks: [
+        {
+          text: `Study ${theme.toLowerCase()} and run 2 short examples`,
+          easierText: `Read a 10-minute primer on ${theme.toLowerCase()}`,
+          difficulty: "easy",
+          optional: false,
+          weight: 0.35,
+        },
+        {
+          text: `Complete a hands-on ${topic} exercise on ${theme.toLowerCase()}`,
+          easierText: `Modify a starter snippet for ${theme.toLowerCase()}`,
+          difficulty: idx % 2 === 0 ? "medium" : "hard",
+          optional: false,
+          weight: 0.45,
+        },
+        {
+          text: `Write 2 short notes on ${theme.toLowerCase()}`,
+          easierText: `Write 1 takeaway from today's ${topic} session`,
+          difficulty: "easy",
+          optional: true,
+          weight: 0.2,
+        },
+      ],
+    })),
   };
 }
 
@@ -302,14 +396,17 @@ export function generateDaysForWeek(params: {
     : baseDailyMinutes;
 
   const tpl = getTemplateForTopic(week.focusTopic);
+  const distinctThemes = getDayThemesForTopic(week.focusTopic);
   const isProjectWeek =
     includeProjects && (week.weekInMonth === 4 || week.milestone.toLowerCase().includes("project"));
   const isHackathonWeek =
     includeHackathons && week.milestone.toLowerCase().includes("hackathon");
 
-  return Array.from({ length: DAYS_PER_WEEK }, (_, idx) => {
+  const rawDays: RoadmapDay[] = Array.from({ length: DAYS_PER_WEEK }, (_, idx) => {
     const dayNumber = idx + 1;
     const dayTpl = tpl.dayTemplates[idx % tpl.dayTemplates.length];
+    const specificTheme =
+      distinctThemes[idx] ?? dayTpl.theme ?? `${week.focusTopic} practice`;
 
     const tasks: RoadmapTask[] = dayTpl.tasks.map((raw, tIdx) => {
       const scaledMinutes = Math.max(
@@ -386,10 +483,12 @@ export function generateDaysForWeek(params: {
           ? `Ship ${week.focusTopic} milestone`
           : isHackathonWeek && dayNumber === 4
             ? "Hackathon sprint prep"
-            : dayTpl.theme,
+            : specificTheme,
       tasks,
     };
   });
+
+  return validateConsecutiveDayThemes(rawDays, week.focusTopic);
 }
 
 function buildMonthsSkeleton(params: {
@@ -519,6 +618,7 @@ export function buildRoadmapOutline(input: {
 
   return {
     id: `rm-${Date.now()}`,
+    goal: input.goal?.trim() || undefined,
     topics: cleanTopics,
     includeProjects: input.includeProjects,
     includeHackathons: input.includeHackathons,
@@ -768,6 +868,7 @@ export function advanceRoadmapDay(roadmap: Roadmap): {
 export function regenerateRemainingRoadmap(
   roadmap: Roadmap,
   patch: {
+    goal?: string;
     topics: string[];
     includeProjects: boolean;
     includeHackathons: boolean;
@@ -846,6 +947,7 @@ export function regenerateRemainingRoadmap(
 
   let result: Roadmap = {
     ...roadmap,
+    goal: patch.goal !== undefined ? patch.goal.trim() || undefined : roadmap.goal,
     topics: cleanTopics,
     includeProjects: patch.includeProjects,
     includeHackathons: patch.includeHackathons,
@@ -880,6 +982,14 @@ export function projectActiveSprint(
   const activeWeek =
     ptr?.week ??
     roadmap.months[roadmap.months.length - 1]?.weeks[0];
+  const activeTaskIds = new Set((ptr?.day.tasks ?? []).map((t) => t.id));
+  const localToday = (() => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  })();
   const allWeekTasks = (activeWeek?.days ?? []).flatMap((d) => d.tasks);
 
   const toChecklist = (section: "skill" | "project" | "hackathon"): PlanChecklistItem[] =>
@@ -890,6 +1000,8 @@ export function projectActiveSprint(
         text: t.text,
         estMinutes: t.estMinutes,
         done: t.done,
+        // Keep active day tasks aligned with localToday so sprint & roadmap never diverge
+        scheduledDate: activeTaskIds.has(t.id) ? localToday : undefined,
       }));
 
   const defaultOpp =

@@ -102,7 +102,7 @@ export function ProfileCard({
   const currentDuration: CommitmentDuration = profile.durationMonths ?? 3;
   const currentLevel: SkillLevel = profile.level ?? 1;
   const currentHours = profile.hoursPerWeek ?? profile.weeklyHours;
-  const currentGoal = profile.goal || profile.targetRole;
+  const currentGoal = profile.goal?.trim() ?? "";
 
   const [draftName, setDraftName] = useState(profile.name);
   const [draftStream, setDraftStream] = useState<StreamId>(currentStream);
@@ -157,7 +157,7 @@ export function ProfileCard({
       setDraftIncludeHackathons(profile.includeHackathons ?? false);
       setDraftDuration(profile.durationMonths ?? 3);
       setDraftHours(profile.hoursPerWeek ?? profile.weeklyHours);
-      setDraftGoal(profile.goal || profile.targetRole);
+      setDraftGoal(profile.goal?.trim() ?? "");
       setDraftLevel(profile.level ?? 1);
       setDraftResults(profile.skillCheckResults);
       setValidationError(null);
@@ -197,8 +197,7 @@ export function ProfileCard({
       return;
     }
 
-    const trimmedGoal =
-      draftGoal.trim() || `Grow in ${STREAM_META[draftStream].label}`;
+    const trimmedGoal = draftGoal.trim();
     const nextFocusTopic =
       draftTopics.length > 0 ? draftTopics.join(", ") : "auto";
     const topicsChanged =
@@ -311,7 +310,7 @@ export function ProfileCard({
           <div className="rounded-2xl bg-periwinkle-soft p-4 space-y-1">
             <p className="text-xs font-semibold text-text-muted">Goal</p>
             <p className="text-[16px] font-semibold text-text-primary leading-snug">
-              {currentGoal}
+              {currentGoal || "No goal set yet"}
             </p>
           </div>
           <div className="rounded-2xl bg-teal-soft p-4 space-y-1">

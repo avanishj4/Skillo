@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { STREAM_META } from "@data/questions";
 import { diagnoseAndPlan } from "@/lib/gemini";
 import { fetchGitHubProfileSummary } from "@/lib/github";
 import { buildRoadmapOutline, projectActiveSprint } from "@/lib/roadmap";
@@ -171,6 +172,11 @@ export async function POST(req: NextRequest) {
 
   const enrichedProfile = {
     ...result.profile,
+    streamLabel: stream ? STREAM_META[stream].label : result.profile.streamLabel,
+    goal:
+      typeof body.goal === "string"
+        ? body.goal.trim()
+        : result.profile.goal ?? "",
     topics,
     includeProjects,
     includeHackathons,

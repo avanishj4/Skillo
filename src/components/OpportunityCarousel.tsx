@@ -157,7 +157,7 @@ export const OpportunityCarousel = memo(function OpportunityCarousel({
       >
         {items.map((opp, idx) => {
           const offset = getCircularOffset(idx, safeActive, count);
-          const maxVisible = isMobile ? 1 : 2;
+          const maxVisible = 1;
           if (Math.abs(offset) > maxVisible) return null;
 
           const isCenter = offset === 0;
@@ -168,19 +168,18 @@ export const OpportunityCarousel = memo(function OpportunityCarousel({
           const isPinned = opp.id === pinnedId;
 
           const xShift = isMobile
-            ? offset * 210
+            ? offset * 244
             : offset === 0
               ? 0
-              : Math.sign(offset) * (Math.abs(offset) === 1 ? 236 : 408);
-          const scale =
-            offset === 0 ? 1 : Math.abs(offset) === 1 ? 0.85 : 0.72;
+              : Math.sign(offset) * 344;
+          const scale = offset === 0 ? 1 : 0.86;
           const rotateY = reduced
             ? 0
             : offset === 0
               ? 0
-              : Math.sign(offset) * (Math.abs(offset) === 1 ? -15 : -18);
-          const opacity = 1;
-          const zIndex = 30 - Math.abs(offset) * 10;
+              : Math.sign(offset) * -12;
+          const opacity = isCenter ? 1 : 0.84;
+          const zIndex = isCenter ? 30 : 20;
 
           const cardTone = isPinned
             ? "bg-aqua text-text-primary"
@@ -197,25 +196,33 @@ export const OpportunityCarousel = memo(function OpportunityCarousel({
               key={opp.id}
               type="button"
               initial={false}
-              animate={{
-                x: xShift,
-                scale,
-                rotateY,
-                opacity,
-              }}
+              animate={
+                reduced
+                  ? { opacity }
+                  : {
+                      x: xShift,
+                      scale,
+                      rotateY,
+                      opacity,
+                    }
+              }
               transition={
                 reduced
-                  ? { duration: 0.14 }
+                  ? { duration: 0.16 }
                   : CARD_SPRING
               }
               style={{
                 zIndex,
-                transformStyle: "preserve-3d",
+                transformStyle: reduced ? undefined : "preserve-3d",
+                transform: reduced
+                  ? `translateX(${xShift}px) scale(${scale})`
+                  : undefined,
               }}
               onClick={() => handleCardInteraction(idx, offset, opp)}
+              title={opp.title}
               aria-current={isCenter ? "true" : undefined}
               tabIndex={isCenter ? 0 : -1}
-              className={`absolute w-[min(320px,78vw)] sm:w-[360px] h-[288px] sm:h-[304px] rounded-3xl p-6 sm:p-7 text-left shadow-[var(--shadow-card)] flex flex-col justify-between cursor-pointer ${cardTone}`}
+              className={`absolute w-[min(300px,78vw)] sm:w-[340px] h-[288px] sm:h-[304px] rounded-3xl p-6 sm:p-7 text-left shadow-[var(--shadow-card)] flex flex-col justify-between cursor-pointer ${cardTone}`}
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
@@ -250,7 +257,7 @@ export const OpportunityCarousel = memo(function OpportunityCarousel({
                   />
                 </div>
 
-                <h2 className="font-[family-name:var(--font-display-stack)] text-2xl sm:text-[1.65rem] font-bold leading-tight tracking-[-0.02em] line-clamp-3">
+                <h2 className="font-[family-name:var(--font-display-stack)] text-xl sm:text-[1.5rem] font-bold leading-tight tracking-[-0.02em] line-clamp-2 overflow-hidden text-ellipsis">
                   {opp.title}
                 </h2>
               </div>

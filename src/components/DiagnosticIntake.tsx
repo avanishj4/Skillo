@@ -149,7 +149,7 @@ export function DiagnosticIntake({
       includeProjects,
       includeHackathons,
       durationMonths,
-      goal: goal.trim() || `Grow in ${STREAM_META[stream].label}`,
+      goal: goal.trim(),
       hoursPerWeek,
       level: results.levelReached,
       skillCheckResults: results,

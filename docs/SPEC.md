@@ -232,6 +232,22 @@ Four top-level routes sharing `localStorage` state (`CompassState`), rendered wi
 - **Auto-Add from Home:** When a project recommended on Home is verified/completed, Skillo offers a one-tap `"Add to portfolio"` banner/action with title and summary prefilled (only asking for repo link/files).
 - **Use from Portfolio in Opportunities:** Inside Opportunity detail modals (hackathon or internship), a `"Use from portfolio"` picker lets students select a project/hackathon entry and copy the repo link or download attached files in one tap.
 
+### 6.7 v4.1 QA Root-Cause Fixes
+- **Single Source of Truth for Ask Skillo (`src/lib/selectors.ts`, `src/app/api/ai-help/route.ts`):**
+  - `selectStudentAiContext` reads `todayTasks` directly from `roadmap.currentDay` (the exact list displayed on Home), falling back to `selectTodaySummary` only when no `roadmap` exists.
+  - `projectActiveSprint` preserves `scheduledDate` alignment for the active day's tasks so `sprint` and `roadmap` never diverge.
+  - `/api/ai-help` instructs the model to refer only to tasks in the provided `todayTasks` list and validates the complete response against `todayTasks` server-side before returning (falling back to the checklist-grounded reply if any unmatched task title is named).
+- **Opportunity Carousel Spacing & Readability (`src/components/OpportunityCarousel.tsx`):**
+  - Displays 3 well-spaced cards (`-1, 0, +1`) on desktop (`1280px`, `1366px`, `1440px`, `1920px`) with widened horizontal offset (`±340px`), dimmed yet WCAG AA legible neighbors, max 2-line ellipsis titles, full-title accessible `aria-label` + hover/focus tooltip, arrow-key navigation, and simple fade under `prefers-reduced-motion`.
+- **Verbatim Student Goal Persistence (`src/lib/types.ts`, `DiagnosticIntake.tsx`, `ProfileCard.tsx`, `RoadmapModal.tsx`, `MissionControl.tsx`):**
+  - Stores the student's exact chosen `goal` verbatim as one canonical field across `StudentProfile`, `Roadmap`, Home, Roadmap popup, My Progress, and Ask Skillo context.
+  - Keeps derived stream/track labels (`streamLabel`, e.g., `"AI & Data"`) separate from `goal` and never overwrites `goal` with a derived stream label.
+  - Editing `goal` in My Progress updates `profile.goal` and `roadmap.goal` everywhere and adapts remaining roadmap weeks.
+- **Unique Specific Daily Themes (`src/lib/roadmap.ts`):**
+  - Every topic (including AI/ML, Machine Learning, DSA, C++, Python, React/Web, SQL, Security, and custom topics) generates 5 distinct, specific daily themes per week.
+  - Enforces a consecutive-day theme validator so no two consecutive days in a week share the same theme, regenerating any duplicate automatically.
+  - Roadmap popup keeps daily themes collapsed under each week until the student opens that week.
+
 ---
 
 ## 7. Definition of Done

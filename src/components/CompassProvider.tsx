@@ -17,6 +17,7 @@ import {
   AARAV_DEMO_PROFILE,
   AARAV_DEMO_SPRINT,
 } from "@/data/aarav-demo";
+import { STREAM_META } from "@data/questions";
 import {
   applyRadarDelta,
   loadCompassState,
@@ -607,12 +608,13 @@ export function CompassProvider({ children }: { children: ReactNode }) {
         ...profile,
         name: patch.name,
         stream: patch.stream,
+        streamLabel: STREAM_META[patch.stream].label,
         focusTopic: nextFocusTopic,
         topics: nextTopics,
         includeProjects: patch.includeProjects ?? profile.includeProjects,
         includeHackathons: patch.includeHackathons ?? profile.includeHackathons,
         durationMonths: patch.durationMonths ?? profile.durationMonths,
-        goal: patch.goal,
+        goal: patch.goal.trim(),
         hoursPerWeek: patch.hoursPerWeek,
         weeklyHours: patch.hoursPerWeek,
         level: patch.level,
@@ -622,6 +624,7 @@ export function CompassProvider({ children }: { children: ReactNode }) {
 
       if (planRelevantChanged && roadmap) {
         const updatedRoadmap = regenerateRemainingRoadmap(roadmap, {
+          goal: patch.goal.trim(),
           topics: nextTopics ?? roadmap.topics,
           includeProjects:
             patch.includeProjects ?? roadmap.includeProjects,

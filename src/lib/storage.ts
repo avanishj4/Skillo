@@ -408,6 +408,7 @@ export function migrateLegacySprintToRoadmap(
 
   return {
     id: `roadmap-${profile.id}`,
+    goal: profile.goal?.trim() || undefined,
     topics,
     includeProjects: profile.includeProjects ?? true,
     includeHackathons: profile.includeHackathons ?? true,

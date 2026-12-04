@@ -80,6 +80,7 @@ export function AiHelpView({
   sprint: WeeklySprint;
 }) {
   const {
+    roadmap,
     logs,
     savedOpportunities,
     completedDates,
@@ -121,12 +122,13 @@ export function AiHelpView({
       selectStudentAiContext({
         profile,
         sprint,
+        roadmap,
         logs,
         savedOpportunities,
         completedDates,
         scheduledDates,
       }),
-    [profile, sprint, logs, savedOpportunities, completedDates, scheduledDates]
+    [profile, sprint, roadmap, logs, savedOpportunities, completedDates, scheduledDates]
   );
 
   function handleScroll() {

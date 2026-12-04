@@ -660,6 +660,11 @@ export function MissionControl({
             <h1 className="text-[length:var(--text-h1)] font-bold text-text-primary leading-[1.12] tracking-[-0.02em]">
               Your plan for this week
             </h1>
+            {profile.goal?.trim() && (
+              <p className="text-sm font-semibold text-text-primary">
+                Goal: <span className="font-normal text-text-secondary">{profile.goal.trim()}</span>
+              </p>
+            )}
             <p className="text-sm text-text-secondary max-w-[60ch]">
               <span className="font-semibold text-text-primary">Why this plan:</span>{" "}
               {formatWhyForYou(sprint.skillTask.why, profile, "learn")}

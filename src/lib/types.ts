@@ -94,6 +94,8 @@ export interface StudentProfile {
   includeHackathons?: boolean;
   /** Total roadmap commitment duration in months (1, 3, 6, 9, or 12). */
   durationMonths?: CommitmentDuration;
+  /** Derived display label for the student's stream (kept separate from their verbatim goal). */
+  streamLabel?: string;
   goal?: string;
   hoursPerWeek?: number;
   level?: SkillLevel;
@@ -271,6 +273,8 @@ export interface DiagnoseRequest {
   includeProjects?: boolean;
   includeHackathons?: boolean;
   durationMonths?: CommitmentDuration;
+  /** Derived display label for the student's stream (kept separate from their verbatim goal). */
+  streamLabel?: string;
   goal?: string;
   hoursPerWeek?: number;
   level?: SkillLevel;
@@ -342,6 +346,8 @@ export interface RoadmapAdaptationSignals {
 /** Top-down persisted v4 Roadmap: Roadmap -> Months -> Weeks -> Days -> Tasks. */
 export interface Roadmap {
   id: string;
+  /** Student's verbatim goal preserved from onboarding or My Progress edits. */
+  goal?: string;
   topics: string[];
   includeProjects: boolean;
   includeHackathons: boolean;

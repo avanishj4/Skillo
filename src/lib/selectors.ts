@@ -3,6 +3,7 @@ import {
   computeProgressSummary,
   type ProgressSummary,
 } from "@/lib/progress-config";
+import { getActiveRoadmapPointers } from "@/lib/roadmap";
 import {
   getNextTaskTarget,
   getTasksForDate,
@@ -12,6 +13,7 @@ import {
 } from "@/lib/schedule";
 import { computeStreakStats, type StreakStats } from "@/lib/streak";
 import type {
+  Roadmap,
   SavedOpportunityEntry,
   StudentProfile,
   VerificationLog,
@@ -165,6 +167,7 @@ export function selectWorkspaceSummary(params: {
 export function selectStudentAiContext(params: {
   profile: StudentProfile;
   sprint: WeeklySprint;
+  roadmap?: Roadmap | null;
   logs: VerificationLog[];
   savedOpportunities: SavedOpportunityEntry[];
   completedDates: string[];
@@ -172,26 +175,42 @@ export function selectStudentAiContext(params: {
   todayKey?: string;
 }): StudentAiContext {
   const summary = selectWorkspaceSummary(params);
-  const { profile, sprint, savedOpportunities } = params;
+  const { profile, sprint, roadmap, savedOpportunities } = params;
   const streamLabel =
-    STREAM_META[profile.stream ?? "not-sure"]?.label ?? profile.targetRole;
+    profile.streamLabel ||
+    STREAM_META[profile.stream ?? "not-sure"]?.label ||
+    profile.targetRole;
+
+  const activePointers = roadmap ? getActiveRoadmapPointers(roadmap) : null;
+  const todayTasks = activePointers
+    ? activePointers.day.tasks.map((t) => ({
+        text: t.text,
+        done: t.done,
+        section:
+          t.section === "skill"
+            ? "Learn"
+            : t.section === "project"
+              ? "Project"
+              : "Opportunity",
+      }))
+    : summary.today.tasks.map((e) => ({
+        text: e.item.text,
+        done: e.item.done,
+        section: e.sectionLabel,
+      }));
 
   return {
     name: profile.name,
     stream: streamLabel,
     level: profile.level ?? 1,
-    goal: profile.goal || profile.targetRole,
+    goal: profile.goal?.trim() || roadmap?.goal?.trim() || "",
     hoursPerWeek: summary.weeklyHours,
-    weekNumber: sprint.weekNumber,
-    focusTheme: sprint.focusTheme,
+    weekNumber: activePointers?.week.weekNumber ?? sprint.weekNumber,
+    focusTheme: activePointers?.week.focusTopic || sprint.focusTheme,
     learnTask: sprint.skillTask.title,
     projectTitle: sprint.projectMilestone.title,
     projectDeliverable: sprint.projectMilestone.deliverable,
-    todayTasks: summary.today.tasks.map((e) => ({
-      text: e.item.text,
-      done: e.item.done,
-      section: e.sectionLabel,
-    })),
+    todayTasks,
     progress: {
       overallPct: summary.progress.overall.pct,
       learningPct: summary.progress.learning.pct,
@@ -207,4 +226,38 @@ export function selectStudentAiContext(params: {
     },
     savedOpportunitiesCount: savedOpportunities.length,
   };
+}
+
+/**
+ * Checks whether an Ask Skillo reply quotes a task-like title that does not exist in
+ * todayTasks or known context titles, preventing invented tasks from reaching the student.
+ */
+export function hasUnmatchedTaskReference(
+  replyText: string,
+  todayTasks: Array<{ text: string }>,
+  allowedExtraPhrases: string[] = []
+): boolean {
+  const known = [
+    ...todayTasks.map((t) => t.text.toLowerCase()),
+    ...allowedExtraPhrases.map((p) => p.toLowerCase()),
+    "today's tasks",
+    "this week's tasks",
+    "show your work",
+    "make it lighter",
+  ].filter(Boolean);
+
+  const quotedMatches = replyText.match(/"([^"\n]{12,140})"/g);
+  if (!quotedMatches) return false;
+
+  for (const raw of quotedMatches) {
+    const inner = raw.slice(1, -1).trim().toLowerCase();
+    if (!inner) continue;
+    const isKnown = known.some(
+      (k) => k === inner || k.includes(inner) || inner.includes(k)
+    );
+    if (!isKnown) {
+      return true;
+    }
+  }
+  return false;
 }
