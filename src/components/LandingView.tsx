@@ -20,8 +20,8 @@ export function LandingView({
             <h1 className="text-[length:var(--text-display)] font-bold tracking-[-0.03em] text-text-primary leading-[1.06]">
               Know what to build this week.
             </h1>
-            <p className="text-[19px] text-text-secondary leading-[1.6] max-w-[42ch]">
-              One learning focus, one project to ship, and one real opportunity fitted to your week.
+            <p className="text-[19px] text-text-secondary leading-[1.6] max-w-[44ch]">
+              Built for first-year CS &amp; engineering students: turn your goal, weekly hours, and skill check into a day-by-day roadmap, verified projects, and matched opportunities.
             </p>
           </div>
 

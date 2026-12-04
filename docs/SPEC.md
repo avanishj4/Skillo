@@ -254,4 +254,4 @@ Four top-level routes sharing `localStorage` state (`CompassState`), rendered wi
 
 - Consistent flat-surface token aesthetic across every route; zero outlines or translucent tint boxes on cards/chips/badges; zero emojis or decorative icons.
 - Full keyboard accessibility (`Tab`, arrow keys on sliders/tabs, focus trap + restoration in modals), `aria-describedby` helper captions, `aria-live="polite"` announcements, `prefers-reduced-motion` support, and WCAG AA contrast (`>= 4.5:1`).
-- Type-check (`npm run typecheck`), lint (`npm run lint`), unit tests (`npm test`), and production build (`npm run build`) all passing, plus end-to-end verification of the full v4 flow.
+- Type-check (`npm run typecheck`), lint (`npm run lint` with strict `jsx-a11y`), unit/integration tests (`npm test`), and production build (`npm run build`) via `npm run check`, plus end-to-end verification of the full v4 flow.

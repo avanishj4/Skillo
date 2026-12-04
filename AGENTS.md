@@ -18,6 +18,7 @@
 - `npm run typecheck` — Run TypeScript type check (`tsc --noEmit`)
 - `npm test` — Run Vitest unit/component tests (`vitest run`)
 - `npm run test:coverage` — Run Vitest with V8 coverage
+- `npm run check` — Run `typecheck`, `lint`, `test`, and `build` together
 - `npm run test:e2e` — Run Playwright E2E and axe accessibility checks
 
 ## Core Rules
