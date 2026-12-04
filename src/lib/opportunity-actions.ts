@@ -1,9 +1,37 @@
+import { getDeadlineDays, isExpiredOpportunity } from "@/lib/copy";
 import { addDaysToLocalKey, toLocalDateKey } from "@/lib/schedule";
 import type {
   MatchedOpportunity,
+  OpportunityType,
   PlanChecklistItem,
   WeeklySprint,
 } from "@/lib/types";
+
+export type OpportunitySortMode = "best-match" | "closing-soon";
+
+/**
+ * Pure opportunity filtering and sorting used by OpportunitiesView.
+ * Active items sort before expired ("Closed") items when sorting by closing-soon.
+ */
+export function filterAndSortOpportunities(
+  items: readonly MatchedOpportunity[],
+  section: OpportunityType,
+  sortBy: OpportunitySortMode,
+  nowMs: number = Date.now()
+): MatchedOpportunity[] {
+  return items
+    .filter((item) => (item.type ?? "hackathon") === section)
+    .sort((a, b) => {
+      if (sortBy === "closing-soon") {
+        const expiredA = isExpiredOpportunity(a, nowMs);
+        const expiredB = isExpiredOpportunity(b, nowMs);
+        if (expiredA !== expiredB) return expiredA ? 1 : -1;
+        const daysDiff = getDeadlineDays(a, nowMs) - getDeadlineDays(b, nowMs);
+        if (daysDiff !== 0) return daysDiff;
+      }
+      return b.readinessPct - a.readinessPct;
+    });
+}
 
 export interface SprintPlanPreview {
   actionKind: "prep-hours" | "switch-learning";

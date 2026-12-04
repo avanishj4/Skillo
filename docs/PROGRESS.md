@@ -81,3 +81,8 @@
   - Added [SectionErrorBoundary.tsx](file:///c:/promptwars/src/components/SectionErrorBoundary.tsx) around workspace views inside [WorkspaceShell.tsx](file:///c:/promptwars/src/components/WorkspaceShell.tsx) plus root [global-error.tsx](file:///c:/promptwars/src/app/global-error.tsx).
   - Added `.prettierrc.json` and single `"check"` script (`typecheck && lint && test && build`) in `package.json`.
   - Verified: `npm run check` passed with 0 errors and 0 warnings.
+- **Phase 4 (Testing) — Done:**
+  - Extracted pure `filterAndSortOpportunities` into [src/lib/opportunity-actions.ts](file:///c:/promptwars/src/lib/opportunity-actions.ts) (fixing `"closing-soon"` sorting to place expired items last using `deadlineAt`).
+  - Fixed same-tick double-click race in `CompassProvider` (`handleStartNextDay` 400ms lock via `lastStartDayAtRef`).
+  - Added [tests/lib/phase4-edge-cases.test.ts](file:///c:/promptwars/tests/lib/phase4-edge-cases.test.ts) (9 unit/edge-case tests) and [tests/components/integration-flows.test.tsx](file:///c:/promptwars/tests/components/integration-flows.test.tsx) (3 integration tests with `CompassProvider` + mocked/offline AI).
+  - Verified: `npm run typecheck`, `npm run lint` (0 warnings), `npm run test:coverage` (**27 files, 122 tests passed**; `src/lib/**` coverage **89.98% lines, 92.30% functions**), and `npm run build` all exited 0.

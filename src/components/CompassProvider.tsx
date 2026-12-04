@@ -269,6 +269,7 @@ export function CompassProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastItem | null>(null);
   const toastSeqRef = useRef(0);
   const startingDayRef = useRef(false);
+  const lastStartDayAtRef = useRef(0);
   const replanInFlightRef = useRef(false);
 
   const showToast = useCallback((message: string, onUndo?: () => void) => {
@@ -1052,8 +1053,18 @@ export function CompassProvider({ children }: { children: ReactNode }) {
   );
 
   const handleStartNextDay = useCallback(async () => {
-    if (!profile || !sprint || !roadmap || startingDayRef.current) return;
+    const now = Date.now();
+    if (
+      !profile ||
+      !sprint ||
+      !roadmap ||
+      startingDayRef.current ||
+      now - lastStartDayAtRef.current < 400
+    ) {
+      return;
+    }
     startingDayRef.current = true;
+    lastStartDayAtRef.current = now;
     try {
       const prevRoadmap = roadmap;
       const nextWeekMissing =

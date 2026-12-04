@@ -32,13 +32,14 @@ import {
   computeHackathonFit,
   formatDeadlineLabel,
   formatExactDeadline,
-  getDeadlineDays,
   isExpiredOpportunity,
   isUrgentDeadline,
 } from "@/lib/copy";
 import {
+  filterAndSortOpportunities,
   previewAddPrepHours,
   previewSwitchLearningToPrep,
+  type OpportunitySortMode,
   type SprintPlanPreview,
 } from "@/lib/opportunity-actions";
 import type {
@@ -76,7 +77,7 @@ interface OpportunitiesViewProps {
   logs: VerificationLog[];
 }
 
-type SortMode = "best-match" | "closing-soon";
+type SortMode = OpportunitySortMode;
 
 export function OpportunitiesView({
   profile,
@@ -133,18 +134,10 @@ export function OpportunitiesView({
     return [...customOpportunities, ...hackBase, ...internBase];
   }, [customOpportunities]);
 
-  const allItems = useMemo(() => {
-    return allCatalogItems
-      .filter((item) => (item.type ?? "hackathon") === section)
-      .sort((a, b) => {
-        if (sortBy === "closing-soon") {
-          const daysDiff =
-            getDeadlineDays(a.deadline) - getDeadlineDays(b.deadline);
-          if (daysDiff !== 0) return daysDiff;
-        }
-        return b.readinessPct - a.readinessPct;
-      });
-  }, [allCatalogItems, section, sortBy]);
+  const allItems = useMemo(
+    () => filterAndSortOpportunities(allCatalogItems, section, sortBy),
+    [allCatalogItems, section, sortBy]
+  );
 
   const savedItemsList = useMemo(() => {
     return savedOpportunities
