@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { GoogleGenAI, Type, type Schema } from "@google/genai";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { AiHelpRequestSchema, ImagePayloadSchema } from "@/lib/schemas";
+import {
+  AiHelpRequestSchema,
+  AiPresetOutputSchema,
+  ImagePayloadSchema,
+} from "@/lib/schemas";
 import {
   hasUnmatchedTaskReference,
   type StudentAiContext,
@@ -243,9 +247,11 @@ export async function POST(req: Request) {
           },
         });
         clearTimeout(timer);
-        const parsed = res.text ? JSON.parse(res.text) : null;
-        if (parsed?.shortAnswer && Array.isArray(parsed?.steps)) {
-          const combined = `${parsed.shortAnswer} ${parsed.steps.join(" ")} ${parsed.whatToDoNext ?? ""}`;
+        const rawParsed: unknown = res.text ? JSON.parse(res.text) : null;
+        const checkedPreset = AiPresetOutputSchema.safeParse(rawParsed);
+        if (checkedPreset.success) {
+          const parsed = checkedPreset.data;
+          const combined = `${parsed.shortAnswer} ${parsed.steps.join(" ")} ${parsed.whatToDoNext}`;
           const allowed = [
             ctx.projectTitle,
             ctx.learnTask,
@@ -318,11 +324,16 @@ export async function POST(req: Request) {
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       async start(controller) {
+        const abortController = new AbortController();
+        const streamTimer = setTimeout(() => abortController.abort(), 15_000);
         try {
           const responseStream = await ai.models.generateContentStream({
             model: MODEL,
             contents,
-            config: { temperature: 0.35 },
+            config: {
+              temperature: 0.35,
+              abortSignal: abortController.signal,
+            },
           });
 
           let fullText = "";
@@ -331,6 +342,7 @@ export async function POST(req: Request) {
               fullText += chunk.text;
             }
           }
+          clearTimeout(streamTimer);
           const allowed = [
             ctx.projectTitle,
             ctx.learnTask,
@@ -357,6 +369,7 @@ export async function POST(req: Request) {
             controller.enqueue(encoder.encode(fullText));
           }
         } catch {
+          clearTimeout(streamTimer);
           controller.enqueue(
             encoder.encode(
               hasImage
@@ -365,6 +378,7 @@ export async function POST(req: Request) {
             )
           );
         } finally {
+          clearTimeout(streamTimer);
           controller.close();
         }
       },

@@ -56,6 +56,20 @@ function getDefaultStorage(): StorageAdapter | null {
   return window.localStorage;
 }
 
+function safeSetItem(
+  storage: StorageAdapter,
+  key: string,
+  value: string
+): boolean {
+  try {
+    storage.setItem(key, value);
+    return true;
+  } catch {
+    // Ignore storage quota or restricted-mode errors without crashing the UI.
+    return false;
+  }
+}
+
 function safeParseWithSchema<T>(
   raw: string | null,
   schema: z.ZodType<T>
@@ -81,10 +95,11 @@ export function loadCompassState(
     storage.getItem(KEYS.profile),
     StudentProfileSchema
   );
-  // Migrate legacy profiles that only had weeklyHours without hoursPerWeek
+  // Migrate legacy profiles that only had weeklyHours without hoursPerWeek or version
   const profile: StudentProfile | null = rawProfile
     ? ({
         ...rawProfile,
+        version: 1,
         hoursPerWeek: rawProfile.hoursPerWeek ?? rawProfile.weeklyHours,
       } as StudentProfile)
     : null;
@@ -110,18 +125,26 @@ export function saveCompassState(
   if (!storage) return;
 
   if (state.profile) {
-    storage.setItem(KEYS.profile, JSON.stringify(state.profile));
+    safeSetItem(
+      storage,
+      KEYS.profile,
+      JSON.stringify({ ...state.profile, version: 1 })
+    );
   } else {
     storage.removeItem(KEYS.profile);
   }
 
   if (state.sprint) {
-    storage.setItem(KEYS.sprint, JSON.stringify(state.sprint));
+    safeSetItem(
+      storage,
+      KEYS.sprint,
+      JSON.stringify({ ...state.sprint, version: 1 })
+    );
   } else {
     storage.removeItem(KEYS.sprint);
   }
 
-  storage.setItem(KEYS.logs, JSON.stringify(state.logs));
+  safeSetItem(storage, KEYS.logs, JSON.stringify(state.logs));
 }
 
 export function resetCompassState(
@@ -153,7 +176,7 @@ export function saveQuizHistory(
 ): void {
   if (!storage) return;
   const store = serializeQuizHistoryStore(attempts);
-  storage.setItem(KEYS.quizHistory, JSON.stringify(store));
+  safeSetItem(storage, KEYS.quizHistory, JSON.stringify(store));
 }
 
 export function loadStreakHistory(
@@ -176,8 +199,8 @@ export function saveStreakHistory(
   storage: StorageAdapter | null = getDefaultStorage()
 ): void {
   if (!storage) return;
-  storage.setItem(KEYS.completedDates, JSON.stringify(history.completedDates));
-  storage.setItem(KEYS.scheduledDates, JSON.stringify(history.scheduledDates));
+  safeSetItem(storage, KEYS.completedDates, JSON.stringify(history.completedDates));
+  safeSetItem(storage, KEYS.scheduledDates, JSON.stringify(history.scheduledDates));
 }
 
 export function loadSavedOpportunities(
@@ -197,7 +220,7 @@ export function saveSavedOpportunities(
   storage: StorageAdapter | null = getDefaultStorage()
 ): void {
   if (!storage) return;
-  storage.setItem(KEYS.savedOpportunities, JSON.stringify(entries));
+  safeSetItem(storage, KEYS.savedOpportunities, JSON.stringify(entries));
 }
 
 export function loadCustomOpportunities(
@@ -217,7 +240,7 @@ export function saveCustomOpportunities(
   storage: StorageAdapter | null = getDefaultStorage()
 ): void {
   if (!storage) return;
-  storage.setItem(KEYS.customOpportunities, JSON.stringify(items));
+  safeSetItem(storage, KEYS.customOpportunities, JSON.stringify(items));
 }
 
 /**
@@ -227,9 +250,11 @@ export function loadRoadmap(
   storage: StorageAdapter | null = getDefaultStorage()
 ): Roadmap | null {
   if (!storage) return null;
-  return safeParseWithSchema(storage.getItem(KEYS.roadmap), RoadmapSchema) as
-    | Roadmap
-    | null;
+  const parsed = safeParseWithSchema(
+    storage.getItem(KEYS.roadmap),
+    RoadmapSchema
+  ) as Roadmap | null;
+  return parsed ? { ...parsed, version: 1 } : null;
 }
 
 /**
@@ -241,7 +266,11 @@ export function saveRoadmap(
 ): void {
   if (!storage) return;
   if (roadmap) {
-    storage.setItem(KEYS.roadmap, JSON.stringify(roadmap));
+    safeSetItem(
+      storage,
+      KEYS.roadmap,
+      JSON.stringify({ ...roadmap, version: 1 })
+    );
   } else {
     storage.removeItem(KEYS.roadmap);
   }
@@ -276,7 +305,7 @@ export function savePortfolio(
   storage: StorageAdapter | null = getDefaultStorage()
 ): void {
   if (!storage) return;
-  storage.setItem(KEYS.portfolio, JSON.stringify(store));
+  safeSetItem(storage, KEYS.portfolio, JSON.stringify(store));
 }
 
 /**

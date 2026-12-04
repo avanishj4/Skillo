@@ -23,6 +23,7 @@ import {
   validateGitHubRepoUrl,
   validatePortfolioFile,
 } from "@/lib/portfolio-files";
+import { safeExternalUrl } from "@/lib/utils";
 import type {
   PortfolioAttachmentMeta,
   PortfolioHackathonItem,
@@ -456,9 +457,9 @@ export function PortfolioView({
 
                 {(proj.repoUrl || proj.attachments.length > 0) && (
                   <div className="pt-2 flex flex-wrap items-center gap-2">
-                    {proj.repoUrl && (
+                    {safeExternalUrl(proj.repoUrl) && (
                       <a
-                        href={proj.repoUrl}
+                        href={safeExternalUrl(proj.repoUrl)!}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-periwinkle-soft text-sm font-semibold text-text-primary hover:bg-periwinkle inline-flex items-center gap-1.5"
@@ -556,9 +557,9 @@ export function PortfolioView({
 
                 {(hack.repoUrl || hack.attachments.length > 0) && (
                   <div className="pt-2 flex flex-wrap items-center gap-2">
-                    {hack.repoUrl && (
+                    {safeExternalUrl(hack.repoUrl) && (
                       <a
-                        href={hack.repoUrl}
+                        href={safeExternalUrl(hack.repoUrl)!}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-periwinkle-soft text-sm font-semibold text-text-primary hover:bg-periwinkle inline-flex items-center gap-1.5"

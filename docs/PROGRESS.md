@@ -56,3 +56,15 @@
 2. **Raise `src/lib/github.ts` & `src/lib/proof-card.ts` unit test coverage** to bring `src/lib/**` above 90% line coverage.
 3. **Refresh opportunity catalogs** (`data/hackathons-cache.json`, `data/internships-cache.json`) with current deadlines and verified links.
 4. **Optional export/backup:** Consider JSON export/import for `CompassState` + `Roadmap` so students can move devices without losing progress.
+
+---
+
+## 6. Final Hardening Log (`final-hardening` branch)
+
+- **Phase 1 (Security) — Done:**
+  - Branched `final-hardening` from `main` (and ignored `coverage/` & `test-results/` in `.gitignore`).
+  - Added uniform Zod request & AI-output validation, input size limits, per-IP sliding-window rate limiting (`checkRateLimit`), and `AbortSignal` timeouts (`10s` JSON, `15s` streaming) across all 7 API routes and `src/lib/gemini.ts`, plus `<untrusted_user_input>` prompt isolation in `diagnoseAndPlan` and `replanDiff`.
+  - Added client-side image validation (`validateImageFile`: PNG/JPEG/WebP, `<= 2 MB`) in `AiHelpView.tsx` and `OpportunitiesView.tsx`, and `safeExternalUrl()` (`http:`/`https:` only) across all external links (`DeckDetailModal.tsx`, `JourneyTimeline.tsx`, `OpportunitiesView.tsx`, `PortfolioView.tsx`, `gemini.ts`, `extract/route.ts`).
+  - Added backwards-compatible `version: 1` stamping and `QuotaExceededError` guards in `src/lib/storage.ts`.
+  - Documented threat model, protections, `npm audit` major-upgrade findings (`next@16.5.0`, `vitest@5.1.2`), and honest limits in [docs/SECURITY.md](file:///c:/promptwars/docs/SECURITY.md).
+  - Verified: `npm run typecheck`, `npm run lint`, `npm test` (25 files, 110 tests), and `npm run build` all exited 0.

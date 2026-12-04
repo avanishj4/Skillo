@@ -1,24 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { ensureWeekDaysGenerated } from "@/lib/roadmap";
-import { RoadmapSchema } from "@/lib/schemas";
+import { RoadmapWeekRequestSchema } from "@/lib/schemas";
 
 /**
  * Lazy-generates daily tasks for a requested week index so initial onboarding
  * remains fast even for 12-month roadmaps.
  */
 export async function POST(req: NextRequest) {
-  let body: { roadmap?: unknown; monthIndex?: number; weekIndex?: number };
+  const ip = getClientIp(req);
+  const rate = checkRateLimit(`roadmap-week:${ip}`, 30, 60_000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Too many requests. Please wait a moment and try again." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      }
+    );
+  }
+
+  let rawBody: unknown;
   try {
-    body = (await req.json()) as {
-      roadmap?: unknown;
-      monthIndex?: number;
-      weekIndex?: number;
-    };
+    rawBody = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const parsed = RoadmapSchema.safeParse(body.roadmap);
+  const parsed = RoadmapWeekRequestSchema.safeParse(rawBody);
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Valid roadmap payload is required" },
@@ -26,10 +35,14 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const monthIndex =
-    typeof body.monthIndex === "number" ? body.monthIndex : 0;
-  const weekIndex = typeof body.weekIndex === "number" ? body.weekIndex : 0;
-
-  const updated = ensureWeekDaysGenerated(parsed.data, monthIndex, weekIndex);
-  return NextResponse.json({ roadmap: updated }, { status: 200 });
+  try {
+    const { roadmap, monthIndex, weekIndex } = parsed.data;
+    const updated = ensureWeekDaysGenerated(roadmap, monthIndex, weekIndex);
+    return NextResponse.json({ roadmap: updated }, { status: 200 });
+  } catch {
+    return NextResponse.json(
+      { error: "Could not generate week tasks right now." },
+      { status: 500 }
+    );
+  }
 }

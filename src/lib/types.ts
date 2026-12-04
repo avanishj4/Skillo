@@ -82,6 +82,7 @@ export interface GitHubSummary {
 }
 
 export interface StudentProfile {
+  version?: 1;
   id: string;
   name: string;
   stream?: StreamId;
@@ -188,6 +189,7 @@ export interface MatchedOpportunity {
 }
 
 export interface WeeklySprint {
+  version?: 1;
   weekNumber: number;
   focusTheme: string;
   hoursBudget: number;
@@ -345,6 +347,7 @@ export interface RoadmapAdaptationSignals {
 
 /** Top-down persisted v4 Roadmap: Roadmap -> Months -> Weeks -> Days -> Tasks. */
 export interface Roadmap {
+  version?: 1;
   id: string;
   /** Student's verbatim goal preserved from onboarding or My Progress edits. */
   goal?: string;

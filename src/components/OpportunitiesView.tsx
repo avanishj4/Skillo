@@ -25,6 +25,8 @@ import { Badge } from "@/components/ui/badge";
 import { Indicator } from "@/components/ui/indicator";
 import { AppModal } from "@/components/ui/modal";
 import { useCompass } from "@/components/CompassProvider";
+import { validateImageFile } from "@/lib/schemas";
+import { safeExternalUrl } from "@/lib/utils";
 import {
   buildTeammatePitch,
   computeHackathonFit,
@@ -183,8 +185,16 @@ export function OpportunitiesView({
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     setExtractError(null);
+    const check = validateImageFile(file);
+    if (!check.valid) {
+      setScreenshotBase64(null);
+      setScreenshotName(null);
+      setExtractError(check.error);
+      return;
+    }
     setScreenshotName(file.name);
     setScreenshotMime(file.type || "image/png");
     const reader = new FileReader();
@@ -192,6 +202,11 @@ export function OpportunitiesView({
       const result = typeof reader.result === "string" ? reader.result : "";
       const commaIdx = result.indexOf(",");
       setScreenshotBase64(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+    };
+    reader.onerror = () => {
+      setScreenshotBase64(null);
+      setScreenshotName(null);
+      setExtractError("Could not read that screenshot. Try another image.");
     };
     reader.readAsDataURL(file);
   }
@@ -542,15 +557,17 @@ export function OpportunitiesView({
                   </button>
                 )}
 
-                <a
-                  href={selectedOpp.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-primary-hover flex-1 sm:flex-none min-h-[44px] px-5 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-1.5"
-                >
-                  <span>Apply</span>
-                  <ExternalLink className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                </a>
+                {safeExternalUrl(selectedOpp.url) && (
+                  <a
+                    href={safeExternalUrl(selectedOpp.url)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-primary-hover flex-1 sm:flex-none min-h-[44px] px-5 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-1.5"
+                  >
+                    <span>Apply</span>
+                    <ExternalLink className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  </a>
+                )}
               </>
             }
           >
@@ -585,14 +602,18 @@ export function OpportunitiesView({
               <div>
                 <p className="font-semibold text-text-primary">Source &amp; verified</p>
                 <p className="text-text-secondary">
-                  <a
-                    href={selectedOpp.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline hover:text-text-primary"
-                  >
-                    Official listing
-                  </a>
+                  {safeExternalUrl(selectedOpp.url) ? (
+                    <a
+                      href={safeExternalUrl(selectedOpp.url)!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline hover:text-text-primary"
+                    >
+                      Official listing
+                    </a>
+                  ) : (
+                    <span>Official listing unavailable</span>
+                  )}
                   {selectedOpp.lastVerified
                     ? ` · Verified ${selectedOpp.lastVerified}`
                     : ""}
@@ -871,7 +892,7 @@ export function OpportunitiesView({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/png,image/jpeg,image/webp"
                   onChange={handleFileChange}
                   className="sr-only"
                   aria-label="Upload screenshot"

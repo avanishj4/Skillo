@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Indicator } from "@/components/ui/indicator";
 import { AppModal, type ModalHeaderTone } from "@/components/ui/modal";
 import { MOTION_EASE_EXIT } from "@/lib/motion";
+import { safeExternalUrl } from "@/lib/utils";
 
 export interface DetailChecklistRow {
   id: string;
@@ -312,22 +313,26 @@ export function DeckDetailModal({
             Resources &amp; links
           </h3>
           <div className="flex flex-wrap gap-2">
-            {data.resources.map((res) => (
-              <a
-                key={`${res.label}-${res.url}`}
-                href={res.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-soft text-sm font-semibold text-text-primary hover:bg-periwinkle inline-flex items-center gap-1.5"
-              >
-                <span>{res.label}</span>
-                <ExternalLink
-                  className="w-4 h-4 text-teal"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              </a>
-            ))}
+            {data.resources.map((res) => {
+              const safeUrl = safeExternalUrl(res.url);
+              if (!safeUrl) return null;
+              return (
+                <a
+                  key={`${res.label}-${res.url}`}
+                  href={safeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-soft text-sm font-semibold text-text-primary hover:bg-periwinkle inline-flex items-center gap-1.5"
+                >
+                  <span>{res.label}</span>
+                  <ExternalLink
+                    className="w-4 h-4 text-teal"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </a>
+              );
+            })}
           </div>
         </section>
       )}

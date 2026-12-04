@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { AppModal } from "@/components/ui/modal";
 import { useCompass } from "@/components/CompassProvider";
 import { selectStudentAiContext, type StudentAiContext } from "@/lib/selectors";
+import { validateImageFile } from "@/lib/schemas";
 import {
   MOTION_EASE_ENTER,
   MOTION_EASE_EXIT,
@@ -94,6 +95,7 @@ export function AiHelpView({
 
   // Photo attachment state
   const [attachedPhoto, setAttachedPhoto] = useState<AttachedPhoto | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   // Voice input state
@@ -185,6 +187,13 @@ export function AiHelpView({
     e.target.value = "";
     if (!file) return;
     setVoiceNotice(null);
+    setPhotoError(null);
+    const check = validateImageFile(file);
+    if (!check.valid) {
+      setPhotoError(check.error);
+      setPlusMenuOpen(false);
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const result = typeof reader.result === "string" ? reader.result : "";
@@ -198,6 +207,9 @@ export function AiHelpView({
       });
       setPlusMenuOpen(false);
       textareaRef.current?.focus();
+    };
+    reader.onerror = () => {
+      setPhotoError("Could not read that image file. Try another screenshot.");
     };
     reader.readAsDataURL(file);
   }
@@ -330,6 +342,7 @@ export function AiHelpView({
     ]);
     if (!overridePrompt) setInput("");
     setAttachedPhoto(null);
+    setPhotoError(null);
     setPlusMenuOpen(false);
     setVoiceNotice(null);
     setIsStreaming(true);
@@ -416,6 +429,7 @@ export function AiHelpView({
     setMessages([]);
     setInput("");
     setAttachedPhoto(null);
+    setPhotoError(null);
     setPlusMenuOpen(false);
     setVoiceNotice(null);
     setPresetAnswer(null);
@@ -567,8 +581,17 @@ export function AiHelpView({
         {/* Pinned Composer */}
         <div className="p-4 sm:p-5 bg-bg-surface shrink-0 space-y-2">
           {/* Status / Attachment / Listening chips above composer */}
-          {(attachedPhoto || isListening || voiceNotice) && (
+          {(attachedPhoto || photoError || isListening || voiceNotice) && (
             <div className="flex flex-wrap items-center gap-2">
+              {photoError && (
+                <p
+                  role="alert"
+                  className="rounded-xl bg-urgent-bg px-3 py-1.5 text-sm font-medium text-urgent-ink inline-flex items-center gap-1.5"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{photoError}</span>
+                </p>
+              )}
               {attachedPhoto && (
                 <div className="rounded-2xl bg-periwinkle-soft pl-2 pr-1.5 py-1.5 inline-flex items-center gap-2.5">
                   <img
@@ -612,7 +635,7 @@ export function AiHelpView({
           <input
             ref={photoInputRef}
             type="file"
-            accept="image/*"
+            accept="image/png,image/jpeg,image/webp"
             capture="environment"
             onChange={handlePhotoSelected}
             className="sr-only"

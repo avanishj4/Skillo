@@ -1,35 +1,66 @@
 import { NextRequest, NextResponse } from "next/server";
 import { replanDiff } from "@/lib/gemini";
-import type { ReplanRequest } from "@/lib/types";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { ReplanRequestSchema } from "@/lib/schemas";
+import type {
+  MatchedOpportunity,
+  StudentProfile,
+  VerificationLog,
+  WeeklySprint,
+} from "@/lib/types";
 
 export async function POST(req: NextRequest) {
-  let body: Partial<ReplanRequest>;
+  const ip = getClientIp(req);
+  const rate = checkRateLimit(`replan:${ip}`, 20, 60_000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Too many requests. Please wait a moment and try again." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      }
+    );
+  }
+
+  let rawBody: unknown;
   try {
-    body = (await req.json()) as Partial<ReplanRequest>;
+    rawBody = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  if (
-    !body.profile ||
-    !body.currentSprint ||
-    typeof body.constraint !== "string" ||
-    !body.constraint.trim()
-  ) {
+  const parsed = ReplanRequestSchema.safeParse(rawBody);
+  if (!parsed.success) {
     return NextResponse.json(
-      { error: "profile, currentSprint, and non-empty constraint are required" },
+      {
+        error:
+          "profile, currentSprint, and non-empty constraint (max 600 chars) are required",
+      },
       { status: 400 }
     );
   }
 
-  const result = await replanDiff({
-    profile: body.profile,
-    currentSprint: body.currentSprint,
-    constraint: body.constraint.trim(),
-    mode: body.mode,
-    pinnedOpportunity: body.pinnedOpportunity,
-    latestVerification: body.latestVerification,
-  });
+  try {
+    const body = parsed.data;
+    const result = await replanDiff({
+      profile: body.profile as StudentProfile,
+      currentSprint: body.currentSprint as WeeklySprint,
+      constraint: body.constraint,
+      mode: body.mode,
+      pinnedOpportunity: body.pinnedOpportunity as
+        | MatchedOpportunity
+        | undefined,
+      latestVerification: body.latestVerification as
+        | VerificationLog
+        | null
+        | undefined,
+    });
 
-  return NextResponse.json(result, { status: 200 });
+    return NextResponse.json(result, { status: 200 });
+  } catch {
+    return NextResponse.json(
+      { error: "Could not update your plan right now. Please try again." },
+      { status: 500 }
+    );
+  }
 }

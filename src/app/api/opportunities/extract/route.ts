@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { GoogleGenAI, Type, type Schema } from "@google/genai";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import {
+  ExtractOpportunityAiOutputSchema,
   ExtractOpportunityRequestSchema,
   ImagePayloadSchema,
 } from "@/lib/schemas";
+import { safeExternalUrl } from "@/lib/utils";
 import type { MatchedOpportunity, OpportunityType } from "@/lib/types";
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
@@ -166,37 +168,33 @@ ${text ? `<untrusted_user_input>\n${text.slice(0, 4000)}\n</untrusted_user_input
       });
       clearTimeout(timer);
 
-      const parsed = response.text ? JSON.parse(response.text) : null;
-      if (!parsed || !parsed.title) {
+      const rawParsed: unknown = response.text ? JSON.parse(response.text) : null;
+      const checked = ExtractOpportunityAiOutputSchema.safeParse(rawParsed);
+      if (!checked.success) {
         return NextResponse.json({
           opportunity: fallbackExtract(text, body.kindHint),
           mode: "fallback",
         });
       }
+      const parsed = checked.data;
 
-      const oppType: OpportunityType =
-        parsed.type === "internship" ? "internship" : "hackathon";
-      const safeUrl =
-        typeof parsed.url === "string" && /^https?:\/\//i.test(parsed.url)
-          ? parsed.url
-          : "https://unstop.com/";
+      const oppType: OpportunityType = parsed.type;
+      const safeUrl = safeExternalUrl(parsed.url) ?? "https://unstop.com/";
 
       const opportunity: MatchedOpportunity = {
         id: `custom-${oppType}-${Date.now()}`,
         type: oppType,
-        title: String(parsed.title).slice(0, 90),
-        platform: String(parsed.platform || "Organisation").slice(0, 50),
-        deadline: String(parsed.deadline || "In 14 days").slice(0, 32),
+        title: parsed.title.slice(0, 90),
+        platform: (parsed.platform || "Organisation").slice(0, 50),
+        deadline: (parsed.deadline || "In 14 days").slice(0, 32),
         readinessPct: 76,
-        fitReason: String(parsed.fitReason || "Extracted from your submission.").slice(0, 220),
+        fitReason: (parsed.fitReason || "Extracted from your submission.").slice(0, 220),
         url: safeUrl,
         source: "custom",
         tags: [oppType === "internship" ? "Internship" : "Hackathon", "Custom"],
-        requiredSkills: Array.isArray(parsed.requiredSkills)
-          ? parsed.requiredSkills.map(String).slice(0, 5)
-          : undefined,
-        whatToPrepare: parsed.whatToPrepare ? String(parsed.whatToPrepare) : undefined,
-        whoFor: parsed.whoFor ? String(parsed.whoFor) : undefined,
+        requiredSkills: parsed.requiredSkills?.slice(0, 5),
+        whatToPrepare: parsed.whatToPrepare,
+        whoFor: parsed.whoFor,
       };
 
       return NextResponse.json({ opportunity, mode: "live" });

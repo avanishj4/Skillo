@@ -15,6 +15,7 @@ import { LEVEL_LABELS, STREAM_META } from "@data/questions";
 import { Indicator } from "@/components/ui/indicator";
 import { AppModal } from "@/components/ui/modal";
 import { buildProofCardSvg, downloadProofCardPng } from "@/lib/proof-card";
+import { safeExternalUrl } from "@/lib/utils";
 import type { StudentProfile, VerificationLog } from "@/lib/types";
 
 interface JourneyTimelineProps {
@@ -185,9 +186,10 @@ export const JourneyTimeline = memo(function JourneyTimeline({
         <ol className="space-y-4">
           {sortedLogs.map((log, idx) => {
             const isVerified = log.verdict === "VERIFIED";
-            const isRepoUrl =
-              log.proofType === "github" &&
-              /^https?:\/\//i.test(log.proofInput.trim());
+            const safeRepoUrl =
+              log.proofType === "github"
+                ? safeExternalUrl(log.proofInput)
+                : null;
             const staggerDelay = idx < 5 ? idx * 40 : 0;
 
             return (
@@ -228,9 +230,9 @@ export const JourneyTimeline = memo(function JourneyTimeline({
                 </p>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  {isRepoUrl ? (
+                  {safeRepoUrl ? (
                     <a
-                      href={log.proofInput.trim()}
+                      href={safeRepoUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="min-h-[44px] inline-flex items-center gap-1.5 text-sm font-semibold text-teal hover:text-deep-green underline underline-offset-4"
