@@ -652,6 +652,7 @@ export function AiHelpView({
             <textarea
               ref={textareaRef}
               rows={2}
+              maxLength={4000}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => {

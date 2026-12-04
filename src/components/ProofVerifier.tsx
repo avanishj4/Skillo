@@ -85,6 +85,7 @@ export function ProofVerifier({
   }
 
   async function runVerification() {
+    if (isVerifying) return;
     setError(null);
     if (!currentInput.trim()) {
       setError(
@@ -275,6 +276,7 @@ export function ProofVerifier({
             </span>
             <input
               type="url"
+              maxLength={300}
               value={githubInput}
               disabled={isVerifying}
               onChange={(e) => {
@@ -296,6 +298,7 @@ export function ProofVerifier({
             </span>
             <textarea
               rows={4}
+              maxLength={4000}
               value={textInput}
               disabled={isVerifying}
               onChange={(e) => {

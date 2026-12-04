@@ -268,6 +268,8 @@ export function CompassProvider({ children }: { children: ReactNode }) {
   } | null>(null);
   const [toast, setToast] = useState<ToastItem | null>(null);
   const toastSeqRef = useRef(0);
+  const startingDayRef = useRef(false);
+  const replanInFlightRef = useRef(false);
 
   const showToast = useCallback((message: string, onUndo?: () => void) => {
     toastSeqRef.current += 1;
@@ -358,9 +360,25 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       if (!savedRoadmap) {
         saveRoadmap(activeRoadmap);
       }
+      const syncedProfile: StudentProfile = {
+        ...saved.profile,
+        topics:
+          saved.profile.topics && saved.profile.topics.length > 0
+            ? saved.profile.topics
+            : activeRoadmap.topics,
+        focusTopic:
+          saved.profile.focusTopic && saved.profile.focusTopic !== "auto"
+            ? saved.profile.focusTopic
+            : activeRoadmap.topics.join(", "),
+        durationMonths:
+          saved.profile.durationMonths ?? activeRoadmap.durationMonths,
+        streamLabel:
+          saved.profile.streamLabel ||
+          (saved.profile.stream ? STREAM_META[saved.profile.stream].label : undefined),
+      };
       setRoadmap(activeRoadmap);
-      setProfile(saved.profile);
-      setBaselineRadar(saved.profile.skillRadar);
+      setProfile(syncedProfile);
+      setBaselineRadar(syncedProfile.skillRadar);
       setSprint(scheduledSprint);
       setLogs(saved.logs);
       syncStreakForSprint(
@@ -371,7 +389,7 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       );
       if (changed) {
         saveCompassState({
-          profile: saved.profile,
+          profile: syncedProfile,
           sprint: scheduledSprint,
           logs: saved.logs,
         });
@@ -452,6 +470,11 @@ export function CompassProvider({ children }: { children: ReactNode }) {
     setLogs([]);
     setShowDiagnostic(false);
     resetCompassState();
+    try {
+      window.sessionStorage?.removeItem("skillo_onboarding_draft_v1");
+    } catch {
+      // ignore storage access issues
+    }
   }, []);
 
   const handleDiagnosticComplete = useCallback(
@@ -501,7 +524,8 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       constraint: string,
       mode: "constraint" | "week2" | "realign"
     ) => {
-      if (!profile || !sprint) return;
+      if (!profile || !sprint || replanInFlightRef.current) return;
+      replanInFlightRef.current = true;
       setIsBusy(true);
       setReplanError(null);
       setLastReplanArgs({ constraint, mode });
@@ -539,6 +563,7 @@ export function CompassProvider({ children }: { children: ReactNode }) {
           "No internet connection. Check your network and try again."
         );
       } finally {
+        replanInFlightRef.current = false;
         setIsBusy(false);
       }
     },
@@ -658,7 +683,8 @@ export function CompassProvider({ children }: { children: ReactNode }) {
   );
 
   const handleUpdatePlanFromProfile = useCallback(async () => {
-    if (!profile) return;
+    if (!profile || replanInFlightRef.current) return;
+    replanInFlightRef.current = true;
     setIsBusy(true);
     setReplanError(null);
     try {
@@ -721,6 +747,7 @@ export function CompassProvider({ children }: { children: ReactNode }) {
         "No internet connection. Check your network and try again."
       );
     } finally {
+      replanInFlightRef.current = false;
       setIsBusy(false);
     }
   }, [logs, persist, profile, sprint]);
@@ -1025,70 +1052,75 @@ export function CompassProvider({ children }: { children: ReactNode }) {
   );
 
   const handleStartNextDay = useCallback(async () => {
-    if (!profile || !sprint || !roadmap) return;
-    const prevRoadmap = roadmap;
-    const nextWeekMissing =
-      roadmap.currentDayIndex >= 4 &&
-      roadmap.currentWeekIndex + 1 <
-        (roadmap.months[roadmap.currentMonthIndex]?.weeks.length ?? 0) &&
-      !roadmap.months[roadmap.currentMonthIndex]?.weeks[
-        roadmap.currentWeekIndex + 1
-      ]?.daysGenerated;
+    if (!profile || !sprint || !roadmap || startingDayRef.current) return;
+    startingDayRef.current = true;
+    try {
+      const prevRoadmap = roadmap;
+      const nextWeekMissing =
+        roadmap.currentDayIndex >= 4 &&
+        roadmap.currentWeekIndex + 1 <
+          (roadmap.months[roadmap.currentMonthIndex]?.weeks.length ?? 0) &&
+        !roadmap.months[roadmap.currentMonthIndex]?.weeks[
+          roadmap.currentWeekIndex + 1
+        ]?.daysGenerated;
 
-    if (nextWeekMissing) {
-      setIsGeneratingDay(true);
-      try {
-        const res = await fetch("/api/roadmap/week", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            roadmap,
-            monthIndex: roadmap.currentMonthIndex,
-            weekIndex: roadmap.currentWeekIndex + 1,
-          }),
-        });
-        if (res.ok) {
-          const data = (await res.json()) as { roadmap?: Roadmap };
-          if (data.roadmap) {
-            const advanced = advanceRoadmapDay(data.roadmap);
-            const nextSprint = projectActiveSprint(
-              advanced.roadmap,
-              sprint,
-              profile
-            );
-            setRoadmap(advanced.roadmap);
-            saveRoadmap(advanced.roadmap);
-            setSprint(nextSprint);
-            persist(profile, nextSprint, logs);
-            showToast(
-              advanced.boundary === "complete"
-                ? "Roadmap complete"
-                : `Started Day ${getActiveRoadmapPointers(advanced.roadmap)?.globalDayNumber ?? ""}`
-            );
-            return;
+      if (nextWeekMissing) {
+        setIsGeneratingDay(true);
+        try {
+          const res = await fetch("/api/roadmap/week", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              roadmap,
+              monthIndex: roadmap.currentMonthIndex,
+              weekIndex: roadmap.currentWeekIndex + 1,
+            }),
+          });
+          if (res.ok) {
+            const data = (await res.json()) as { roadmap?: Roadmap };
+            if (data.roadmap) {
+              const advanced = advanceRoadmapDay(data.roadmap);
+              const nextSprint = projectActiveSprint(
+                advanced.roadmap,
+                sprint,
+                profile
+              );
+              setRoadmap(advanced.roadmap);
+              saveRoadmap(advanced.roadmap);
+              setSprint(nextSprint);
+              persist(profile, nextSprint, logs);
+              showToast(
+                advanced.boundary === "complete"
+                  ? "Roadmap complete"
+                  : `Started Day ${getActiveRoadmapPointers(advanced.roadmap)?.globalDayNumber ?? ""}`
+              );
+              return;
+            }
           }
+        } catch {
+          // Fall through to instant local deterministic generation
+        } finally {
+          setIsGeneratingDay(false);
         }
-      } catch {
-        // Fall through to instant local deterministic generation
-      } finally {
-        setIsGeneratingDay(false);
       }
-    }
 
-    const advanced = advanceRoadmapDay(prevRoadmap);
-    const nextSprint = projectActiveSprint(advanced.roadmap, sprint, profile);
-    setRoadmap(advanced.roadmap);
-    saveRoadmap(advanced.roadmap);
-    setSprint(nextSprint);
-    persist(profile, nextSprint, logs);
-    const ptr = getActiveRoadmapPointers(advanced.roadmap);
-    showToast(
-      advanced.boundary === "complete"
-        ? "Roadmap complete"
-        : ptr
-          ? `Day ${ptr.globalDayNumber} ready`
-          : "Next day ready"
-    );
+      const advanced = advanceRoadmapDay(prevRoadmap);
+      const nextSprint = projectActiveSprint(advanced.roadmap, sprint, profile);
+      setRoadmap(advanced.roadmap);
+      saveRoadmap(advanced.roadmap);
+      setSprint(nextSprint);
+      persist(profile, nextSprint, logs);
+      const ptr = getActiveRoadmapPointers(advanced.roadmap);
+      showToast(
+        advanced.boundary === "complete"
+          ? "Roadmap complete"
+          : ptr
+            ? `Day ${ptr.globalDayNumber} ready`
+            : "Next day ready"
+      );
+    } finally {
+      startingDayRef.current = false;
+    }
   }, [logs, persist, profile, roadmap, showToast, sprint]);
 
   const handleOpenRoadmapWeek = useCallback(

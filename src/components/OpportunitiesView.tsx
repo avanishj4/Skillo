@@ -213,6 +213,7 @@ export function OpportunitiesView({
 
   async function handleExtractSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isExtracting) return;
     setExtractError(null);
     if (!rawText.trim() && !screenshotBase64) {
       setExtractError("Paste details or upload a screenshot first.");
@@ -877,6 +878,7 @@ export function OpportunitiesView({
                 </span>
                 <textarea
                   rows={4}
+                  maxLength={4000}
                   value={rawText}
                   disabled={isExtracting}
                   onChange={(e) => {

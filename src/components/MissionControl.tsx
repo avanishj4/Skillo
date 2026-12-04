@@ -246,6 +246,8 @@ export function MissionControl({
   const isRoadmapComplete = Boolean(roadmap?.completed);
   const allDayTasksDone =
     !isRoadmapComplete && todayTotalCount > 0 && remainingEntries.length === 0;
+  const readyForNextDay =
+    !isRoadmapComplete && remainingEntries.length === 0 && (todayTotalCount > 0 || Boolean(activePointers));
   const nextDayNumber = activePointers ? activePointers.globalDayNumber + 1 : 2;
 
   const learnChecklist = useMemo(
@@ -331,16 +333,20 @@ export function MissionControl({
               : firstUnfinishedToday.item.text
             : todayTotalCount > 0
               ? `All ${todayTotalCount} tasks for today are done. Ready for Day ${nextDayNumber}.`
-              : "Review this week's roadmap or try a 5-minute practice round.",
+              : activePointers
+                ? `Today's tasks were moved. Ready for Day ${nextDayNumber}.`
+                : "Review this week's roadmap or try a 5-minute practice round.",
         tint: "var(--color-periwinkle)",
         ink: "var(--color-text-primary)",
         quickAction:
-          allDayTasksDone && onStartNextDay
+          readyForNextDay && onStartNextDay
             ? {
                 label: isGeneratingDay
                   ? "Loading..."
                   : `Start Day ${nextDayNumber}`,
-                onClick: () => void onStartNextDay(),
+                onClick: () => {
+                  if (!isGeneratingDay) void onStartNextDay();
+                },
               }
             : firstUnfinishedToday && onMoveTaskToTomorrow
               ? {
@@ -406,7 +412,6 @@ export function MissionControl({
     ],
     [
       activePointers,
-      allDayTasksDone,
       firstUnfinishedToday,
       isGeneratingDay,
       isRoadmapComplete,
@@ -414,6 +419,7 @@ export function MissionControl({
       onMoveTaskToTomorrow,
       onStartNextDay,
       profile,
+      readyForNextDay,
       remainingEntries.length,
       sprint,
       todayDoneCount,
@@ -464,6 +470,7 @@ export function MissionControl({
         resources: learnResources,
         isCompleted:
           checklist.length > 0 && checklist.every((item) => item.done),
+        readyForNextDay,
         canMoveToTomorrow: true,
         dayTransitionKey: activePointers?.day.id ?? "today",
         nextDayAction:
@@ -471,7 +478,9 @@ export function MissionControl({
             ? {
                 label: `Start Day ${nextDayNumber}`,
                 loading: isGeneratingDay,
-                onClick: () => void onStartNextDay(),
+                onClick: () => {
+                  if (!isGeneratingDay) void onStartNextDay();
+                },
               }
             : undefined,
       };
@@ -565,6 +574,7 @@ export function MissionControl({
     onStartNextDay,
     profile,
     projectVerified,
+    readyForNextDay,
     skillVerified,
     sprint,
     todayEntries,
@@ -660,9 +670,12 @@ export function MissionControl({
             <h1 className="text-[length:var(--text-h1)] font-bold text-text-primary leading-[1.12] tracking-[-0.02em]">
               Your plan for this week
             </h1>
-            {profile.goal?.trim() && (
+            {(profile.goal?.trim() || roadmap?.goal?.trim()) && (
               <p className="text-sm font-semibold text-text-primary">
-                Goal: <span className="font-normal text-text-secondary">{profile.goal.trim()}</span>
+                Goal:{" "}
+                <span className="font-normal text-text-secondary">
+                  {profile.goal?.trim() || roadmap?.goal?.trim()}
+                </span>
               </p>
             )}
             <p className="text-sm text-text-secondary max-w-[60ch]">
@@ -944,7 +957,11 @@ export function MissionControl({
                     className="w-full min-h-[52px] px-6 py-3 rounded-2xl text-[17px] font-semibold bg-deep-green-soft text-text-primary inline-flex items-center justify-center gap-2"
                   >
                     <Check className="w-4 h-4 text-deep-green" strokeWidth={2.25} aria-hidden="true" />
-                    <span>All done for today</span>
+                    <span>
+                      {allDayTasksDone
+                        ? "All done for today"
+                        : "Today's tasks moved"}
+                    </span>
                   </div>
                   {onStartNextDay && (
                     <button
@@ -1046,7 +1063,11 @@ export function MissionControl({
                       className="w-full min-h-[52px] px-5 py-3 rounded-2xl text-[17px] font-semibold bg-deep-green-soft text-text-primary inline-flex items-center justify-center gap-2"
                     >
                       <Check className="w-4 h-4 text-deep-green" strokeWidth={2.25} aria-hidden="true" />
-                      <span>All done for today</span>
+                      <span>
+                        {allDayTasksDone
+                          ? "All done for today"
+                          : "Today's tasks moved"}
+                      </span>
                     </div>
                     {onStartNextDay ? (
                       <button

@@ -86,6 +86,16 @@ const DETAIL_STEPS: Array<{ id: DetailStep; label: string }> = [
   { id: "hours", label: "Hours" },
 ];
 
+const ONBOARDING_DRAFT_KEY = "skillo_onboarding_draft_v1";
+const RESTORABLE_STEPS: ReadonlyArray<DetailStep> = [
+  "name",
+  "stream",
+  "goal",
+  "focus-topic",
+  "duration",
+  "hours",
+];
+
 export function DiagnosticIntake({
   onComplete,
   onBack,
@@ -104,6 +114,103 @@ export function DiagnosticIntake({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadingStepIdx, setLoadingStepIdx] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [draftHydrated, setDraftHydrated] = useState(false);
+
+  // Restore in-progress onboarding draft across accidental page refreshes
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage?.getItem(ONBOARDING_DRAFT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<{
+          step: OnboardingStep;
+          name: string;
+          stream: StreamId;
+          selectedTopics: string[];
+          includeProjects: boolean;
+          includeHackathons: boolean;
+          durationMonths: CommitmentDuration;
+          goal: string;
+          hoursPerWeek: number;
+        }>;
+        if (typeof parsed.name === "string") setName(parsed.name.slice(0, 120));
+        if (parsed.stream && STREAM_ORDER.includes(parsed.stream)) {
+          setStream(parsed.stream);
+        }
+        if (Array.isArray(parsed.selectedTopics)) {
+          setSelectedTopics(
+            parsed.selectedTopics
+              .filter((t): t is string => typeof t === "string")
+              .slice(0, 12)
+          );
+        }
+        if (typeof parsed.includeProjects === "boolean") {
+          setIncludeProjects(parsed.includeProjects);
+        }
+        if (typeof parsed.includeHackathons === "boolean") {
+          setIncludeHackathons(parsed.includeHackathons);
+        }
+        if (
+          parsed.durationMonths === 1 ||
+          parsed.durationMonths === 3 ||
+          parsed.durationMonths === 6 ||
+          parsed.durationMonths === 9 ||
+          parsed.durationMonths === 12
+        ) {
+          setDurationMonths(parsed.durationMonths);
+        }
+        if (typeof parsed.goal === "string") setGoal(parsed.goal.slice(0, 300));
+        if (
+          typeof parsed.hoursPerWeek === "number" &&
+          parsed.hoursPerWeek >= 2 &&
+          parsed.hoursPerWeek <= 24
+        ) {
+          setHoursPerWeek(parsed.hoursPerWeek);
+        }
+        if (parsed.step && RESTORABLE_STEPS.includes(parsed.step as DetailStep)) {
+          setStep(parsed.step);
+        } else if (parsed.step === "skill-check" || parsed.step === "result") {
+          setStep("hours");
+        }
+      }
+    } catch {
+      // Ignore malformed draft
+    } finally {
+      setDraftHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!draftHydrated) return;
+    try {
+      window.sessionStorage?.setItem(
+        ONBOARDING_DRAFT_KEY,
+        JSON.stringify({
+          step,
+          name,
+          stream,
+          selectedTopics,
+          includeProjects,
+          includeHackathons,
+          durationMonths,
+          goal,
+          hoursPerWeek,
+        })
+      );
+    } catch {
+      // Ignore storage quota or restricted-mode errors
+    }
+  }, [
+    draftHydrated,
+    durationMonths,
+    goal,
+    hoursPerWeek,
+    includeHackathons,
+    includeProjects,
+    name,
+    selectedTopics,
+    step,
+    stream,
+  ]);
 
   useEffect(() => {
     if (!isSubmitting) {
@@ -134,7 +241,7 @@ export function DiagnosticIntake({
   }
 
   async function submitOnboarding() {
-    if (!session) return;
+    if (!session || isSubmitting) return;
     setError(null);
     setIsSubmitting(true);
 
@@ -167,6 +274,11 @@ export function DiagnosticIntake({
       if (!res.ok || !data.profile || !data.sprint) {
         setError(data.error || "Couldn't build your roadmap. Try again.");
         return;
+      }
+      try {
+        window.sessionStorage?.removeItem(ONBOARDING_DRAFT_KEY);
+      } catch {
+        // ignore
       }
       onComplete({
         profile: data.profile,
@@ -324,6 +436,7 @@ export function DiagnosticIntake({
               <input
                 type="text"
                 autoFocus
+                maxLength={120}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 onKeyDown={(e) => {
@@ -408,6 +521,7 @@ export function DiagnosticIntake({
                 id="student-goal"
                 type="text"
                 autoFocus
+                maxLength={300}
                 value={goal}
                 onChange={(e) => setGoal(e.target.value)}
                 onKeyDown={(e) => {
@@ -728,6 +842,7 @@ export function DiagnosticIntake({
 
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={() => void submitOnboarding()}
               aria-describedby="build-roadmap-caption"
               className="btn-primary-hover w-full min-h-[52px] px-6 py-3 rounded-2xl text-base font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2"

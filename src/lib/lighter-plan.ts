@@ -375,12 +375,23 @@ export function applyCustomLighterToRoadmap(
   };
 
   const movedIds = new Set(preview.movedTasks.map((t) => t.id));
+  const actuallyMovedIds = new Set<string>();
   for (const id of movedIds) {
     const res = moveRoadmapTaskToTomorrow(nextRoadmap, id);
     if (res.moved) {
       nextRoadmap = res.roadmap;
+      actuallyMovedIds.add(id);
     }
   }
+
+  // Keep any task that could not move (e.g. final day of the entire roadmap) instead of dropping it
+  const unmovableTasks = preview.movedTasks.filter(
+    (t) => !actuallyMovedIds.has(t.id)
+  );
+  const finalDayTasks =
+    unmovableTasks.length > 0
+      ? [...preview.nextDayTasks, ...unmovableTasks]
+      : preview.nextDayTasks;
 
   // Replace the active day's remaining tasks with the shortened/swapped/filtered set
   const updatedPtr = getActiveRoadmapPointers(nextRoadmap);
@@ -392,7 +403,7 @@ export function applyCustomLighterToRoadmap(
       nextRoadmap.currentDayIndex,
       {
         ...updatedPtr.day,
-        tasks: preview.nextDayTasks,
+        tasks: finalDayTasks,
       }
     );
   }

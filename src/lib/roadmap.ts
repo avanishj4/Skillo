@@ -798,6 +798,7 @@ export function moveRoadmapTaskToTomorrow(
     ];
   if (!destDay) return { roadmap, moved: false };
 
+  const alreadyAtDest = destDay.tasks.some((t) => t.id === target.id);
   nextRoadmap = replaceDayInRoadmap(
     nextRoadmap,
     dest.monthIndex,
@@ -805,7 +806,9 @@ export function moveRoadmapTaskToTomorrow(
     dest.dayIndex,
     {
       ...destDay,
-      tasks: [...destDay.tasks, { ...target, done: false }],
+      tasks: alreadyAtDest
+        ? destDay.tasks
+        : [...destDay.tasks, { ...target, done: false }],
     }
   );
 
@@ -884,8 +887,8 @@ export function regenerateRemainingRoadmap(
 
   const targetMonthsCount = patch.durationMonths;
   const currentM = Math.min(roadmap.currentMonthIndex, targetMonthsCount - 1);
-  const currentW = roadmap.currentWeekIndex;
-  const currentD = roadmap.currentDayIndex;
+  const currentW = Math.min(roadmap.currentWeekIndex, WEEKS_PER_MONTH - 1);
+  const currentD = Math.min(roadmap.currentDayIndex, DAYS_PER_WEEK - 1);
 
   const freshMonths = buildMonthsSkeleton({
     topics: cleanTopics,

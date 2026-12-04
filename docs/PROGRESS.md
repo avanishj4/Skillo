@@ -68,3 +68,10 @@
   - Added backwards-compatible `version: 1` stamping and `QuotaExceededError` guards in `src/lib/storage.ts`.
   - Documented threat model, protections, `npm audit` major-upgrade findings (`next@16.5.0`, `vitest@5.1.2`), and honest limits in [docs/SECURITY.md](file:///c:/promptwars/docs/SECURITY.md).
   - Verified: `npm run typecheck`, `npm run lint`, `npm test` (25 files, 110 tests), and `npm run build` all exited 0.
+- **Phase 2 (Correctness & Edge Cases) — Done:**
+  - Added double-click/in-flight locks across `handleStartNextDay`, `handleReplan`, `handleUpdatePlanFromProfile`, `DiagnosticIntake` (`submitOnboarding`), `ProofVerifier`, `OpportunitiesView`, and `DeckDetailModal`.
+  - Fixed final-day silent task deletion in `applyCustomLighterToRoadmap`, synced `LighterChooserModal` Option A preview with `activeDayTasks`, and prevented duplicate IDs in `moveRoadmapTaskToTomorrow`.
+  - Fixed empty-day `"Moved to tomorrow"` state in `MissionControl` & `DeckDetailModal` so moving all day tasks still permits `"Start Day N+1"`.
+  - Added `sessionStorage` draft persistence (`skillo_onboarding_draft_v1`) in `DiagnosticIntake` for mid-flow refresh resilience and added client `maxLength` guards across onboarding, profile, proof, portfolio, and Ask Skillo inputs.
+  - Unified `AARAV_DEMO_PROFILE` metadata (`topics`, `focusTopic`, `streamLabel`, `durationMonths`) and legacy profile hydration in `CompassProvider`, and hardened `hasUnmatchedTaskReference` for backticked task references.
+  - Verified: `npm run typecheck`, `npm run lint` (0 warnings), `npm test` (25 files, 110 tests), and `npm run build` all exited 0.

@@ -41,6 +41,7 @@ export interface DeckDetailData {
   estimatedTime: string;
   resources: DetailResourceLink[];
   isCompleted: boolean;
+  readyForNextDay?: boolean;
   canMoveToTomorrow?: boolean;
   dayTransitionKey?: string;
   nextDayAction?: {
@@ -144,7 +145,7 @@ export function DeckDetailModal({
         </button>
       )}
 
-      {data.nextDayAction && data.isCompleted ? (
+      {data.nextDayAction && (data.isCompleted || data.readyForNextDay) ? (
         <button
           type="button"
           disabled={data.nextDayAction.loading}

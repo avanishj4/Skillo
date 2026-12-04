@@ -246,8 +246,11 @@ export function hasUnmatchedTaskReference(
     "make it lighter",
   ].filter(Boolean);
 
-  const quotedMatches = replyText.match(/"([^"\n]{12,140})"/g);
-  if (!quotedMatches) return false;
+  const quotedMatches = [
+    ...(replyText.match(/"([^"\n]{12,140})"/g) ?? []),
+    ...(replyText.match(/`([^`\n]{12,140})`/g) ?? []),
+  ];
+  if (quotedMatches.length === 0) return false;
 
   for (const raw of quotedMatches) {
     const inner = raw.slice(1, -1).trim().toLowerCase();

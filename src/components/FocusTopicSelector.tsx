@@ -78,11 +78,14 @@ export function FocusTopicSelector({
   }
 
   function addCustomTopic() {
-    const trimmed = customDraft.trim();
+    const trimmed = customDraft.trim().slice(0, 60);
     if (!trimmed) return;
     if (!isMultiMode) {
       onChange?.(trimmed);
       setCustomDraft("");
+      return;
+    }
+    if (activeTopics.length >= 12) {
       return;
     }
     const exists = activeTopics.some(
@@ -188,6 +191,7 @@ export function FocusTopicSelector({
           <input
             id={inputId}
             type="text"
+            maxLength={60}
             value={customDraft}
             aria-describedby={customHelpId}
             onChange={(e) => setCustomDraft(e.target.value)}

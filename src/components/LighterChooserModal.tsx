@@ -53,17 +53,31 @@ export function LighterChooserModal({
   const previewHelpId = useId();
 
   const todayKey = toLocalDateKey();
-  const autoPreview = useMemo(
-    () => previewLighterPlan(sprint, todayKey),
-    [sprint, todayKey]
-  );
-
   const activeDayTasks = useMemo(() => {
     if (roadmap) {
       return getActiveRoadmapPointers(roadmap)?.day.tasks ?? [];
     }
     return [];
   }, [roadmap]);
+
+  const autoPreview = useMemo(() => {
+    if (roadmap) {
+      const p = previewCustomLighterDay(activeDayTasks, [
+        "reduce_count",
+        "shorten_durations",
+      ]);
+      return {
+        canLighten: p.canApply,
+        reason: p.canApply
+          ? "Keeps your streak-critical task today, shortens estimates, and shifts the rest to tomorrow."
+          : p.reasonSummary,
+        beforeMinutes: p.beforeMinutes,
+        afterMinutes: p.afterMinutes,
+        movedCount: p.movedTasks.length,
+      };
+    }
+    return previewLighterPlan(sprint, todayKey);
+  }, [activeDayTasks, roadmap, sprint, todayKey]);
 
   const customPreview = useMemo(
     () => previewCustomLighterDay(activeDayTasks, changes),
@@ -86,7 +100,7 @@ export function LighterChooserModal({
         >
           Cancel
         </button>
-        {autoPreview.canLighten || activeDayTasks.some((t) => !t.done) ? (
+        {autoPreview.canLighten ? (
           <button
             type="button"
             onClick={onApplyAuto}

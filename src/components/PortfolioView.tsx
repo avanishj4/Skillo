@@ -634,6 +634,7 @@ export function PortfolioView({
                     </span>
                     <input
                       type="text"
+                      maxLength={120}
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       placeholder="e.g. Attendance Tracker CLI"
@@ -647,6 +648,7 @@ export function PortfolioView({
                     </span>
                     <input
                       type="text"
+                      maxLength={400}
                       value={summary}
                       onChange={(e) => setSummary(e.target.value)}
                       placeholder="What it does and what you built"
@@ -679,6 +681,7 @@ export function PortfolioView({
                     </span>
                     <input
                       type="text"
+                      maxLength={120}
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       placeholder="e.g. Smart India Hackathon"
@@ -704,6 +707,7 @@ export function PortfolioView({
                     </span>
                     <input
                       type="text"
+                      maxLength={120}
                       value={roleOrResult}
                       onChange={(e) => setRoleOrResult(e.target.value)}
                       placeholder="e.g. Backend lead · Finalist"
@@ -754,6 +758,7 @@ export function PortfolioView({
                         </span>
                         <input
                           type="text"
+                          maxLength={200}
                           value={tagsText}
                           onChange={(e) => setTagsText(e.target.value)}
                           placeholder="e.g. C++, Python, React"
@@ -781,6 +786,7 @@ export function PortfolioView({
                     </span>
                     <input
                       type="url"
+                      maxLength={300}
                       value={repoUrl}
                       aria-describedby={repoHelpId}
                       onChange={(e) => {

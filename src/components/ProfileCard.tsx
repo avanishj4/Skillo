@@ -87,7 +87,10 @@ export function ProfileCard({
   const [savedNotice, setSavedNotice] = useState(false);
 
   const currentStream = inferStream(profile);
-  const currentFocusTopic = profile.focusTopic?.trim() || "auto";
+  const currentFocusTopic =
+    profile.topics && profile.topics.length > 0
+      ? profile.topics.join(", ")
+      : profile.focusTopic?.trim() || "auto";
   const currentTopics =
     profile.topics && profile.topics.length > 0
       ? profile.topics
@@ -488,6 +491,7 @@ export function ProfileCard({
                   <input
                     ref={nameInputRef}
                     type="text"
+                    maxLength={120}
                     value={draftName}
                     onChange={(e) => {
                       setDraftName(e.target.value);
@@ -575,6 +579,7 @@ export function ProfileCard({
                   </span>
                   <input
                     type="text"
+                    maxLength={300}
                     value={draftGoal}
                     onChange={(e) => setDraftGoal(e.target.value)}
                     placeholder="e.g. Build my first real project"
