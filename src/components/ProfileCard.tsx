@@ -85,6 +85,19 @@ export function ProfileCard({
 }: ProfileCardProps) {
   const [editOpen, setEditOpen] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const savedNoticeTimerRef = useRef<number | null>(null);
+  const focusReturnTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (savedNoticeTimerRef.current !== null) {
+        window.clearTimeout(savedNoticeTimerRef.current);
+      }
+      if (focusReturnTimerRef.current !== null) {
+        window.clearTimeout(focusReturnTimerRef.current);
+      }
+    };
+  }, []);
 
   const currentStream = inferStream(profile);
   const currentFocusTopic =
@@ -179,8 +192,12 @@ export function ProfileCard({
   function closeModal() {
     setEditOpen(false);
     setRetakingCheck(false);
-    setTimeout(() => {
+    if (focusReturnTimerRef.current !== null) {
+      window.clearTimeout(focusReturnTimerRef.current);
+    }
+    focusReturnTimerRef.current = window.setTimeout(() => {
       editButtonRef.current?.focus();
+      focusReturnTimerRef.current = null;
     }, 0);
   }
 
@@ -235,7 +252,13 @@ export function ProfileCard({
     );
 
     setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 2500);
+    if (savedNoticeTimerRef.current !== null) {
+      window.clearTimeout(savedNoticeTimerRef.current);
+    }
+    savedNoticeTimerRef.current = window.setTimeout(() => {
+      setSavedNotice(false);
+      savedNoticeTimerRef.current = null;
+    }, 2500);
     closeModal();
   }
 

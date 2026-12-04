@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import hackathonsCache from "@data/hackathons-cache.json";
 import internshipsCache from "@data/internships-cache.json";
-import { downloadPortfolioAttachment } from "@/components/PortfolioView";
+import { downloadPortfolioAttachment } from "@/lib/portfolio-files";
 import { Badge } from "@/components/ui/badge";
 import { Indicator } from "@/components/ui/indicator";
 import { AppModal } from "@/components/ui/modal";

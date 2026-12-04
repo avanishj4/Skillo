@@ -181,24 +181,27 @@ export function DiagnosticIntake({
 
   useEffect(() => {
     if (!draftHydrated) return;
-    try {
-      window.sessionStorage?.setItem(
-        ONBOARDING_DRAFT_KEY,
-        JSON.stringify({
-          step,
-          name,
-          stream,
-          selectedTopics,
-          includeProjects,
-          includeHackathons,
-          durationMonths,
-          goal,
-          hoursPerWeek,
-        })
-      );
-    } catch {
-      // Ignore storage quota or restricted-mode errors
-    }
+    const timer = window.setTimeout(() => {
+      try {
+        window.sessionStorage?.setItem(
+          ONBOARDING_DRAFT_KEY,
+          JSON.stringify({
+            step,
+            name,
+            stream,
+            selectedTopics,
+            includeProjects,
+            includeHackathons,
+            durationMonths,
+            goal,
+            hoursPerWeek,
+          })
+        );
+      } catch {
+        // Ignore storage quota or restricted-mode errors
+      }
+    }, 180);
+    return () => window.clearTimeout(timer);
   }, [
     draftHydrated,
     durationMonths,

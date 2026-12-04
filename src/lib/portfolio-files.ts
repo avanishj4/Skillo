@@ -1,3 +1,5 @@
+import type { PortfolioAttachmentMeta } from "./types";
+
 /**
  * Portfolio validation and IndexedDB binary attachment storage.
  * Keeps large PDF/DOCX/PNG files out of localStorage's ~5 MB quota
@@ -183,4 +185,23 @@ export async function deletePortfolioFileBlob(id: string): Promise<void> {
       resolve();
     }
   });
+}
+
+/**
+ * Triggers a client-side file download from an IndexedDB Blob without leaving the page.
+ */
+export async function downloadPortfolioAttachment(
+  att: PortfolioAttachmentMeta
+): Promise<boolean> {
+  const blob = await loadPortfolioFileBlob(att.id);
+  if (!blob) return false;
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = att.name;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
 }

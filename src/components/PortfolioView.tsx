@@ -18,7 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { AppModal } from "@/components/ui/modal";
 import {
   deletePortfolioFileBlob,
-  loadPortfolioFileBlob,
+  downloadPortfolioAttachment,
   savePortfolioFileBlob,
   validateGitHubRepoUrl,
   validatePortfolioFile,
@@ -53,25 +53,6 @@ const STATUS_LABELS: Record<PortfolioProjectStatus, string> = {
   completed: "Completed",
   shipped: "Shipped",
 };
-
-/**
- * Triggers a client-side file download from an IndexedDB Blob without leaving the page.
- */
-export async function downloadPortfolioAttachment(
-  att: PortfolioAttachmentMeta
-): Promise<boolean> {
-  const blob = await loadPortfolioFileBlob(att.id);
-  if (!blob) return false;
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = att.name;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return true;
-}
 
 /**
  * Portfolio workspace inside My Progress with Projects and Hackathons tabs,
@@ -110,8 +91,17 @@ export function PortfolioView({
   const [formError, setFormError] = useState<string | null>(null);
   const [downloadNotice, setDownloadNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const downloadNoticeTimerRef = useRef<number | null>(null);
   const repoHelpId = useId();
   const fileHelpId = useId();
+
+  useEffect(() => {
+    return () => {
+      if (downloadNoticeTimerRef.current !== null) {
+        window.clearTimeout(downloadNoticeTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!prefillProject) return;
@@ -293,7 +283,13 @@ export function PortfolioView({
     const ok = await downloadPortfolioAttachment(att);
     if (!ok) {
       setDownloadNotice(`Could not load "${att.name}" from browser storage.`);
-      window.setTimeout(() => setDownloadNotice(null), 3000);
+      if (downloadNoticeTimerRef.current !== null) {
+        window.clearTimeout(downloadNoticeTimerRef.current);
+      }
+      downloadNoticeTimerRef.current = window.setTimeout(() => {
+        setDownloadNotice(null);
+        downloadNoticeTimerRef.current = null;
+      }, 3000);
     }
   }
 
