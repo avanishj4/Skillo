@@ -1,0 +1,58 @@
+# Skillo — Project Progress & Architecture Handover
+
+## 1. Feature Status (v1 through v4.1)
+
+| Version / Feature | Status | Notes & Key Files |
+| :--- | :--- | :--- |
+| **v1: Core Foundation & API Routes** | Done | Next.js 15 + TS + Tailwind v4 + Vitest scaffold; domain types (`src/lib/types.ts`); Gemini structured JSON client with fallback (`src/lib/gemini.ts`); 5-step deterministic GitHub check (`src/lib/github.ts`); API routes `/api/diagnose`, `/api/replan`, `/api/verify`, `/api/hackathons`. |
+| **v2: Desktop-First UI & Onboarding** | Done | Stepped onboarding (`DiagnosticIntake.tsx`), tabbed task modal, profile editor (`ProfileCard.tsx`), 4-question practice (`PhonePracticeModal.tsx`), focus topic selection (`FocusTopicSelector.tsx`), plain-language copy (`src/lib/copy.ts`). |
+| **v3 / v3.1: Design System, Fan Deck, Streak & Routes** | Done | Coolors WCAG AA palette (`globals.css`), shared `Badge`/`Indicator`/`AppModal`/`ToastBanner`, 4-route shell (`/`, `/progress`, `/opportunities`, `/ask-skillo` with `/ai-help` redirect), `FanDeckCard` + `DeckDetailModal`, deterministic `localStorage` streak (`src/lib/streak.ts`) + `TopBar` 3D Logo Easter Egg, `WeeklyHoursSlider`, Quiz History (`src/lib/quiz-history.ts`, `QuizHistoryCard.tsx`), `OpportunityCarousel.tsx`, `/api/opportunities/extract`, `/api/ai-help` streaming. |
+| **Security, A11y, Perf & Audit Pass** | Done | CSP & security headers (`next.config.ts`), Zod schemas (`src/lib/schemas.ts`), per-IP rate limiting (`src/lib/rate-limit.ts`), lazy-loaded modals/views, Playwright E2E + `@axe-core/playwright` (`tests/e2e/main-flow.spec.ts`), CI workflow (`.github/workflows/ci.yml`), `docs/AUDIT.md`. |
+| **v4: Multi-Month Roadmap, Day N+1, Two-Mode Lighter & Portfolio** | Done | Multi-select topics + Projects/Hackathons tracks (`FocusTopicSelector.tsx`), `DurationSlider` (`1, 3, 6, 9, 12` months), top-down `Roadmap -> Months -> Weeks -> Days -> Tasks` (`src/lib/roadmap.ts`, `/api/roadmap/week`), lazy week/day generation, non-destructive legacy sprint migration, `"Start Day N+1"` flow (`MissionControl.tsx`, `src/lib/schedule.ts`), zigzag pinned `RoadmapModal.tsx`, two-mode `LighterChooserModal.tsx` + `roadmap.adaptationSignals`, `PortfolioView.tsx` + IndexedDB binary attachments (`src/lib/portfolio-files.ts`) + `"Use from portfolio"` picker in Opportunities. |
+| **v4.1: QA Root-Cause Fix Pass** | Done | Grounded Ask Skillo in `roadmap.currentDay` via `selectStudentAiContext` (`src/lib/selectors.ts`) + server-side validation in `/api/ai-help`; widened `OpportunityCarousel` spacing (`±340px`); preserved verbatim `goal` separate from `streamLabel`; enforced unique consecutive daily themes per week (`src/lib/roadmap.ts`). |
+
+---
+
+## 2. Key Architectural Decisions
+
+- **Client-first persistence without a backend DB:** Keeps onboarding frictionless for first-year students (`localStorage` + `IndexedDB` for binary files). All `localStorage` reads are Zod-validated with safe fallbacks (`src/lib/storage.ts`).
+- **Top-down Roadmap projected into `WeeklySprint`:** `Roadmap` is the canonical v4 plan structure, while `projectActiveSprint` keeps `sprint` synced so Home, Ask Skillo, Verification, Progress, and Streak read from one source of truth.
+- **Lazy day generation + deterministic fallbacks:** Generating only Week 1 days at onboarding (and future weeks on demand) keeps transitions under 20ms and ensures the app works offline or without `GEMINI_API_KEY`.
+- **Two-storage Portfolio split:** Metadata lives in `localStorage` (`skillo_portfolio_v1`) while `PDF`/`DOCX`/`PNG` blobs (`<= 2 MB`) live in `IndexedDB` (`skillo_portfolio_files_v1`) to avoid `localStorage` quota limits.
+- **Four top-level routes:** Portfolio was placed as an `"Overview | Portfolio"` tab inside `/progress` rather than adding a fifth nav route, keeping `TopBar` and `BottomNav` clean.
+
+---
+
+## 3. Data Model & Persistence Summary
+
+### `localStorage` Keys (`src/lib/storage.ts`)
+- `compass_profile` — `StudentProfile` (name, stream, `streamLabel`, verbatim `goal`, `topics[]`, `includeProjects`, `includeHackathons`, `durationMonths`, `hoursPerWeek`, `level`, `skillRadar`, `githubUsername`, `githubSummary`)
+- `compass_sprint` — `WeeklySprint` (active week projection: `weekNumber`, `focusTheme`, `hoursBudget`, `skillTask`, `projectMilestone`, `matchedOpportunity`)
+- `compass_logs` — `VerificationLog[]` (proof verification history & radar deltas)
+- `skillo_roadmap_v1` — `Roadmap` (`id`, verbatim `goal`, `topics[]`, `durationMonths`, `weeklyHours`, `totalHoursEstimate`, `level`, `currentMonthIndex`, `currentWeekIndex`, `currentDayIndex`, `adaptationSignals`, `completed`, `months[]` -> `weeks[]` -> `days[]` -> `tasks[]`)
+- `skillo_completed_dates` & `skillo_scheduled_dates` — `string[]` of local `YYYY-MM-DD` dates for deterministic streak calculation
+- `skillo_saved_opportunities` — `SavedOpportunityEntry[]` (`id`, `type`, `status`: `"saved" | "prepared" | "applied"`, `updatedAt`)
+- `skillo_custom_opportunities` — `MatchedOpportunity[]` (user-added or extracted opportunities)
+- `skillo_quiz_history_v1` — `QuizHistoryStore` (`version: 1`, up to 50 `QuizAttempt` records)
+- `skillo_portfolio_v1` — `PortfolioStore` (`version: 1`, `projects: PortfolioProjectItem[]`, `hackathons: PortfolioHackathonItem[]`)
+
+### `IndexedDB` (`src/lib/portfolio-files.ts`)
+- Database: `skillo_portfolio_files_v1`, object store: `attachments`, keyed by `PortfolioAttachmentMeta.id` (with in-memory Map fallback for SSR/tests).
+
+---
+
+## 4. Known Issues & Open Questions
+
+- **Coverage gap in 2 utility modules:** Overall `src/lib/**` line coverage is ~85.6% (`docs/AUDIT.md`); `src/lib/github.ts` and browser-canvas `src/lib/proof-card.ts` have lower coverage than core domain modules.
+- **CSP `'unsafe-inline' 'unsafe-eval'`:** Required by Next.js client hydration in `next.config.ts`; strict nonce-based CSP is not yet configured.
+- **Static opportunity catalogs:** `data/hackathons-cache.json` and `data/internships-cache.json` are static JSON files; expired items rely on UI `"Closed"` state rather than live scraping.
+- **Device-local data:** Clearing browser storage wipes `Roadmap`, `Portfolio`, and `Streak` (no cloud sync/auth yet).
+
+---
+
+## 5. Next Steps (Priority Order)
+
+1. **Keep tests & E2E green on v4/v4.1:** Expand Vitest and Playwright coverage for v4.1 fixes (Ask Skillo active-day grounding, verbatim goal persistence, carousel spacing, and unique daily themes).
+2. **Raise `src/lib/github.ts` & `src/lib/proof-card.ts` unit test coverage** to bring `src/lib/**` above 90% line coverage.
+3. **Refresh opportunity catalogs** (`data/hackathons-cache.json`, `data/internships-cache.json`) with current deadlines and verified links.
+4. **Optional export/backup:** Consider JSON export/import for `CompassState` + `Roadmap` so students can move devices without losing progress.
