@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import {
   AlertCircle,
@@ -134,6 +134,7 @@ export function ProfileCard({
 
   const editButtonRef = useRef<HTMLButtonElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const errorId = useId();
 
   useEffect(() => {
     if (initialEditOpen) {
@@ -430,13 +431,15 @@ export function ProfileCard({
                   {checkSession.currentQuestion.question}
                 </p>
 
-                <div className="space-y-2.5">
+                <div role="radiogroup" aria-label="Answer choices" className="space-y-2.5">
                   {checkSession.currentQuestion.options.map((opt, idx) => {
                     const selected = selectedOption === idx;
                     return (
                       <button
                         key={opt}
                         type="button"
+                        role="radio"
+                        aria-checked={selected}
                         onClick={() => setSelectedOption(idx)}
                         className={`w-full min-h-[52px] p-3.5 rounded-2xl text-left text-base flex items-center justify-between gap-3 ${
                           selected
@@ -461,6 +464,8 @@ export function ProfileCard({
 
                   <button
                     type="button"
+                    role="radio"
+                    aria-checked={selectedOption === IDK_OPTION_INDEX}
                     onClick={() => setSelectedOption(IDK_OPTION_INDEX)}
                     className={`w-full min-h-[48px] p-3.5 rounded-2xl text-left text-base flex items-center justify-between gap-3 ${
                       selectedOption === IDK_OPTION_INDEX
@@ -493,6 +498,8 @@ export function ProfileCard({
                     type="text"
                     maxLength={120}
                     value={draftName}
+                    aria-invalid={Boolean(validationError)}
+                    aria-describedby={validationError ? errorId : undefined}
                     onChange={(e) => {
                       setDraftName(e.target.value);
                       if (validationError) setValidationError(null);
@@ -602,6 +609,7 @@ export function ProfileCard({
 
                 {validationError && (
                   <div
+                    id={errorId}
                     role="alert"
                     className="rounded-xl bg-urgent-bg p-3.5 flex items-center gap-2 text-sm font-medium text-urgent-ink"
                   >

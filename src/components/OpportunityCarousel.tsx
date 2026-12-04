@@ -97,22 +97,21 @@ export const OpportunityCarousel = memo(function OpportunityCarousel({
     }
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      stepBy(-1);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      stepBy(1);
+    }
+  };
+
   return (
     <section
-      role="region"
       aria-roledescription="carousel"
       aria-label={`${section === "hackathon" ? "Hackathons" : "Internships"} carousel`}
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "ArrowLeft") {
-          e.preventDefault();
-          stepBy(-1);
-        } else if (e.key === "ArrowRight") {
-          e.preventDefault();
-          stepBy(1);
-        }
-      }}
-      className="space-y-6 focus-visible:outline-2 focus-visible:outline-teal focus-visible:outline-offset-4 rounded-3xl"
+      className="space-y-6 rounded-3xl"
     >
       {/* 3D Perspective Stage */}
       <div
@@ -219,6 +218,7 @@ export const OpportunityCarousel = memo(function OpportunityCarousel({
                   : undefined,
               }}
               onClick={() => handleCardInteraction(idx, offset, opp)}
+              onKeyDown={handleKeyDown}
               title={opp.title}
               aria-current={isCenter ? "true" : undefined}
               tabIndex={isCenter ? 0 : -1}
@@ -229,7 +229,7 @@ export const OpportunityCarousel = memo(function OpportunityCarousel({
                   <span
                     className={`text-sm font-bold truncate ${
                       isCenter && oppType === "internship" && !isPinned
-                        ? "text-white/90"
+                        ? "text-white"
                         : "text-text-secondary"
                     }`}
                   >
@@ -286,7 +286,7 @@ export const OpportunityCarousel = memo(function OpportunityCarousel({
                   <span
                     className={`text-xs font-semibold ${
                       oppType === "internship" && !isPinned
-                        ? "text-white/85"
+                        ? "text-white"
                         : "text-text-secondary"
                     }`}
                   >
@@ -304,6 +304,7 @@ export const OpportunityCarousel = memo(function OpportunityCarousel({
         <button
           type="button"
           onClick={() => stepBy(-1)}
+          onKeyDown={handleKeyDown}
           disabled={count <= 1}
           className="min-h-[44px] px-5 py-2 rounded-xl bg-bg-surface text-sm font-semibold text-text-primary hover:bg-periwinkle-soft shadow-[var(--shadow-card)] inline-flex items-center gap-1.5"
         >
@@ -323,6 +324,7 @@ export const OpportunityCarousel = memo(function OpportunityCarousel({
         <button
           type="button"
           onClick={() => stepBy(1)}
+          onKeyDown={handleKeyDown}
           disabled={count <= 1}
           aria-label="Next opportunity"
           className="min-h-[44px] px-5 py-2 rounded-xl bg-bg-surface text-sm font-semibold text-text-primary hover:bg-periwinkle-soft shadow-[var(--shadow-card)] inline-flex items-center gap-1.5"

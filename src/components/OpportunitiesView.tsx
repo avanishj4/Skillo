@@ -26,7 +26,7 @@ import { Indicator } from "@/components/ui/indicator";
 import { AppModal } from "@/components/ui/modal";
 import { useCompass } from "@/components/CompassProvider";
 import { validateImageFile } from "@/lib/schemas";
-import { safeExternalUrl } from "@/lib/utils";
+import { safeExternalUrl, handleTabListKeyDown } from "@/lib/utils";
 import {
   buildTeammatePitch,
   computeHackathonFit,
@@ -335,7 +335,16 @@ export function OpportunitiesView({
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  tabIndex={active ? 0 : -1}
                   onClick={() => setSection(tab.id)}
+                  onKeyDown={(e) =>
+                    handleTabListKeyDown(
+                      e,
+                      ["hackathon", "internship"] as const,
+                      section,
+                      setSection
+                    )
+                  }
                   className={`relative z-10 min-h-[44px] px-4 rounded-xl text-sm font-semibold transition-colors duration-[var(--duration-tab)] ${
                     active
                       ? "text-white"

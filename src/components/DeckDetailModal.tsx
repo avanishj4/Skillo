@@ -12,7 +12,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Indicator } from "@/components/ui/indicator";
 import { AppModal, type ModalHeaderTone } from "@/components/ui/modal";
-import { MOTION_EASE_EXIT } from "@/lib/motion";
+import { MOTION_EASE_EXIT, prefersReducedMotion } from "@/lib/motion";
 import { safeExternalUrl } from "@/lib/utils";
 
 export interface DetailChecklistRow {
@@ -93,6 +93,7 @@ export function DeckDetailModal({
 }: DeckDetailModalProps) {
   const doneCount = data.checklist.filter((c) => c.done).length;
   const totalCount = data.checklist.length;
+  const reduced = prefersReducedMotion();
 
   const headerMeta = (
     <div className="flex flex-wrap items-center gap-2">
@@ -218,21 +219,25 @@ export function DeckDetailModal({
           <AnimatePresence mode="wait" initial={false}>
             <motion.ul
               key={data.dayTransitionKey ?? "checklist"}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.18 }}
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+              animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              transition={{ duration: reduced ? 0.12 : 0.18 }}
               className="space-y-2.5"
             >
               {data.checklist.map((item) => (
                 <motion.li
                   key={`${item.section}-${item.id}`}
                   initial={{ opacity: 1, x: 0 }}
-                  exit={{
-                    opacity: 0,
-                    x: 16,
-                    transition: { duration: 0.18, ease: MOTION_EASE_EXIT },
-                  }}
+                  exit={
+                    reduced
+                      ? { opacity: 0, transition: { duration: 0.12 } }
+                      : {
+                          opacity: 0,
+                          x: 16,
+                          transition: { duration: 0.18, ease: MOTION_EASE_EXIT },
+                        }
+                  }
                   className={`rounded-2xl flex items-center gap-2 pr-2 transition-colors duration-[var(--duration-fast)] ${
                     item.done
                       ? "bg-deep-green-soft text-text-secondary"
@@ -280,7 +285,7 @@ export function DeckDetailModal({
                       type="button"
                       onClick={() => onMoveToTomorrow(item.section, item.id)}
                       title="Move to tomorrow"
-                      className="min-h-[36px] px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-bg-surface text-text-secondary hover:bg-periwinkle hover:text-text-primary inline-flex items-center gap-1 shrink-0"
+                      className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-bg-surface text-text-secondary hover:bg-periwinkle hover:text-text-primary inline-flex items-center gap-1 shrink-0"
                     >
                       <span>Tomorrow</span>
                       <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />

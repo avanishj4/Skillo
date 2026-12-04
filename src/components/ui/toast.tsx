@@ -72,7 +72,7 @@ export function ToastBanner({ toast, onDismiss }: ToastBannerProps) {
                   toast.onUndo?.();
                   onDismiss();
                 }}
-                className="min-h-[36px] px-3.5 rounded-full bg-aqua text-text-primary text-sm font-bold hover:bg-periwinkle inline-flex items-center gap-1.5 shrink-0"
+                className="min-h-[44px] px-3.5 rounded-full bg-aqua text-text-primary text-sm font-bold hover:bg-periwinkle inline-flex items-center gap-1.5 shrink-0"
               >
                 <Undo2 className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
                 <span>Undo</span>
@@ -83,7 +83,7 @@ export function ToastBanner({ toast, onDismiss }: ToastBannerProps) {
               type="button"
               onClick={onDismiss}
               aria-label="Dismiss notification"
-              className="min-w-[36px] min-h-[36px] rounded-full text-white/80 hover:text-white hover:bg-white/10 inline-flex items-center justify-center shrink-0"
+              className="min-w-[44px] min-h-[44px] rounded-full text-white hover:bg-white/10 inline-flex items-center justify-center shrink-0"
             >
               <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
             </button>

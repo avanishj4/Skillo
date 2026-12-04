@@ -607,7 +607,7 @@ export function AiHelpView({
                     type="button"
                     onClick={() => setAttachedPhoto(null)}
                     aria-label="Remove attached photo"
-                    className="min-w-[32px] min-h-[32px] rounded-full bg-bg-surface text-text-primary hover:bg-periwinkle inline-flex items-center justify-center"
+                    className="min-w-[44px] min-h-[44px] rounded-full bg-bg-surface text-text-primary hover:bg-periwinkle inline-flex items-center justify-center"
                   >
                     <X className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
                   </button>
@@ -618,7 +618,7 @@ export function AiHelpView({
                 <button
                   type="button"
                   onClick={handleVoiceAction}
-                  className="min-h-[36px] px-3.5 py-1.5 rounded-full bg-aqua text-text-primary text-sm font-semibold inline-flex items-center gap-2"
+                  className="min-h-[44px] px-3.5 py-1.5 rounded-full bg-aqua text-text-primary text-sm font-semibold inline-flex items-center gap-2"
                 >
                   <Mic className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
                   <span>Listening… tap to stop</span>

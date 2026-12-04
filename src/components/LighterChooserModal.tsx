@@ -12,6 +12,7 @@ import {
 } from "@/lib/lighter-plan";
 import { getActiveRoadmapPointers } from "@/lib/roadmap";
 import { toLocalDateKey } from "@/lib/schedule";
+import { handleTabListKeyDown } from "@/lib/utils";
 import type {
   LighterChangeId,
   LighterReasonId,
@@ -165,7 +166,16 @@ export function LighterChooserModal({
             type="button"
             role="tab"
             aria-selected={mode === "auto"}
+            tabIndex={mode === "auto" ? 0 : -1}
             onClick={() => setMode("auto")}
+            onKeyDown={(e) =>
+              handleTabListKeyDown(
+                e,
+                ["auto", "custom"] as const,
+                mode,
+                setMode
+              )
+            }
             className={`min-h-[44px] px-3 rounded-xl text-sm font-semibold transition-colors duration-[var(--duration-fast)] ${
               mode === "auto"
                 ? "bg-teal text-white"
@@ -178,7 +188,16 @@ export function LighterChooserModal({
             type="button"
             role="tab"
             aria-selected={mode === "custom"}
+            tabIndex={mode === "custom" ? 0 : -1}
             onClick={() => setMode("custom")}
+            onKeyDown={(e) =>
+              handleTabListKeyDown(
+                e,
+                ["auto", "custom"] as const,
+                mode,
+                setMode
+              )
+            }
             className={`min-h-[44px] px-3 rounded-xl text-sm font-semibold transition-colors duration-[var(--duration-fast)] ${
               mode === "custom"
                 ? "bg-teal text-white"

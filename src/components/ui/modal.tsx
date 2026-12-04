@@ -112,7 +112,9 @@ export function AppModal({
     return () => {
       window.cancelAnimationFrame(raf);
       unlock();
-      previousFocusRef.current?.focus?.();
+      if (previousFocusRef.current?.isConnected) {
+        previousFocusRef.current.focus();
+      }
     };
   }, []);
 
@@ -128,7 +130,11 @@ export function AppModal({
       if (e.key === "Tab" && panelRef.current) {
         const focusables = Array.from(
           panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-        ).filter((el) => el.offsetParent !== null);
+        ).filter(
+          (el) =>
+            window.getComputedStyle(el).visibility !== "hidden" &&
+            !el.closest('[aria-hidden="true"]')
+        );
         if (focusables.length === 0) return;
         const first = focusables[0];
         const last = focusables[focusables.length - 1];

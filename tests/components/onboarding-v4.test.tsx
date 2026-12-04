@@ -109,7 +109,7 @@ describe("Skillo v4 onboarding: multi-select topics, tracks, and duration slider
     for (let i = 0; i < 6; i++) {
       const btn = screen.queryByRole("button", { name: /Build your roadmap/i });
       if (btn) break;
-      const idk = screen.queryByRole("button", { name: /I don't know/i });
+      const idk = screen.queryByRole("radio", { name: /I don't know/i });
       if (!idk) break;
       fireEvent.click(idk);
       fireEvent.click(screen.getByRole("button", { name: /Continue/i }));

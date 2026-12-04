@@ -14,6 +14,7 @@ import {
   getPhonePracticeSession,
   type PhonePracticeResult,
 } from "@/lib/phone-practice";
+import { handleTabListKeyDown } from "@/lib/utils";
 
 const JourneyTimeline = dynamic(
   () => import("@/components/JourneyTimeline").then((m) => m.JourneyTimeline),
@@ -151,7 +152,16 @@ export default function ProgressPage() {
                     type="button"
                     role="tab"
                     aria-selected={active}
+                    tabIndex={active ? 0 : -1}
                     onClick={() => setActiveTab(tab.id)}
+                    onKeyDown={(e) =>
+                      handleTabListKeyDown(
+                        e,
+                        ["overview", "portfolio"] as const,
+                        activeTab,
+                        setActiveTab
+                      )
+                    }
                     className={`relative z-10 min-h-[44px] px-4 rounded-xl text-sm font-semibold transition-colors duration-[var(--duration-tab)] ${
                       active
                         ? "text-white"

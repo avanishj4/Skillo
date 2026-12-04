@@ -142,12 +142,14 @@
     font-size: 17px;
     background-color: var(--color-bg-canvas);
     color: var(--color-text-primary);
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   body {
     min-height: 100vh;
+    overflow-x: clip;
     background-color: var(--color-bg-canvas);
     color: var(--color-text-primary);
     font-family: var(--font-sans-stack);

@@ -435,7 +435,6 @@ export function DiagnosticIntake({
               </span>
               <input
                 type="text"
-                autoFocus
                 maxLength={120}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -520,7 +519,6 @@ export function DiagnosticIntake({
               <input
                 id="student-goal"
                 type="text"
-                autoFocus
                 maxLength={300}
                 value={goal}
                 onChange={(e) => setGoal(e.target.value)}
@@ -732,7 +730,7 @@ export function DiagnosticIntake({
         )}
 
         {step === "skill-check" && currentQuestion && session && (
-          <div onKeyDown={handleSkillCheckKeyDown} className="space-y-5">
+          <div className="space-y-5">
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span
@@ -751,14 +749,21 @@ export function DiagnosticIntake({
               </h1>
             </div>
 
-            <div className="space-y-3" role="radiogroup" aria-label="Answer choices">
+            <div
+              className="space-y-3"
+              role="radiogroup"
+              aria-label="Answer choices"
+            >
               {currentQuestion.options.map((opt, idx) => {
                 const selected = selectedOption === idx;
                 return (
                   <button
                     key={opt}
                     type="button"
+                    role="radio"
+                    aria-checked={selected}
                     onClick={() => setSelectedOption(idx)}
+                    onKeyDown={handleSkillCheckKeyDown}
                     className={`w-full min-h-[56px] p-4 rounded-2xl text-left text-base flex items-center justify-between gap-3 transition-colors duration-[var(--duration-fast)] ${
                       selected
                         ? "bg-periwinkle text-text-primary font-semibold"
@@ -782,7 +787,10 @@ export function DiagnosticIntake({
 
               <button
                 type="button"
+                role="radio"
+                aria-checked={selectedOption === IDK_OPTION_INDEX}
                 onClick={() => setSelectedOption(IDK_OPTION_INDEX)}
+                onKeyDown={handleSkillCheckKeyDown}
                 className={`w-full min-h-[52px] p-4 rounded-2xl text-left text-base flex items-center justify-between gap-3 ${
                   selectedOption === IDK_OPTION_INDEX
                     ? "bg-aqua-soft text-text-primary font-semibold"

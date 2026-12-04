@@ -180,7 +180,10 @@ export const ProgressMetricCard = memo(function ProgressMetricCard({
         </div>
       </div>
 
-      <p className="text-[15px] text-text-secondary leading-relaxed text-center max-w-[34ch] mx-auto">
+      <p
+        aria-live="polite"
+        className="text-[15px] text-text-secondary leading-relaxed text-center max-w-[34ch] mx-auto"
+      >
         {metric.sentence}
       </p>
     </article>

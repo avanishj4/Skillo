@@ -47,7 +47,7 @@ test.describe("Skillo v4 full user flow", () => {
         name: /Build your roadmap/i,
       });
       if (await buildBtn.isVisible().catch(() => false)) break;
-      const idkBtn = page.getByRole("button", { name: /I don't know/i });
+      const idkBtn = page.getByRole("radio", { name: /I don't know/i });
       if (!(await idkBtn.isVisible().catch(() => false))) break;
       await idkBtn.click();
       await page.getByRole("button", { name: /Continue/i }).click();

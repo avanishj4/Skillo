@@ -124,7 +124,7 @@ export function FocusTopicSelector({
                   type="button"
                   onClick={() => removeTopic(topic)}
                   aria-label={`Remove ${topic}`}
-                  className="w-7 h-7 rounded-full hover:bg-deep-green inline-flex items-center justify-center"
+                  className="min-w-[44px] min-h-[44px] -my-1.5 -mr-1.5 rounded-full hover:bg-deep-green inline-flex items-center justify-center"
                 >
                   <X className="w-3.5 h-3.5" strokeWidth={2.25} aria-hidden="true" />
                 </button>

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AppModal } from "@/components/ui/modal";
+import { handleTabListKeyDown } from "@/lib/utils";
 import type {
   SkillRadar,
   StudentProfile,
@@ -223,12 +224,25 @@ export function ProofVerifier({
               type="button"
               role="tab"
               aria-selected={proofType === "github"}
+              tabIndex={proofType === "github" ? 0 : -1}
               disabled={isVerifying}
               onClick={() => {
                 setProofType("github");
                 setError(null);
                 setLatestFeedback(null);
               }}
+              onKeyDown={(e) =>
+                handleTabListKeyDown(
+                  e,
+                  ["github", "text"] as const,
+                  proofType,
+                  (next) => {
+                    setProofType(next);
+                    setError(null);
+                    setLatestFeedback(null);
+                  }
+                )
+              }
               className={`min-h-[44px] px-3.5 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 ${
                 proofType === "github"
                   ? "bg-bg-surface text-text-primary"
@@ -242,12 +256,25 @@ export function ProofVerifier({
               type="button"
               role="tab"
               aria-selected={proofType === "text"}
+              tabIndex={proofType === "text" ? 0 : -1}
               disabled={isVerifying}
               onClick={() => {
                 setProofType("text");
                 setError(null);
                 setLatestFeedback(null);
               }}
+              onKeyDown={(e) =>
+                handleTabListKeyDown(
+                  e,
+                  ["github", "text"] as const,
+                  proofType,
+                  (next) => {
+                    setProofType(next);
+                    setError(null);
+                    setLatestFeedback(null);
+                  }
+                )
+              }
               className={`min-h-[44px] px-3.5 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 ${
                 proofType === "text"
                   ? "bg-bg-surface text-text-primary"

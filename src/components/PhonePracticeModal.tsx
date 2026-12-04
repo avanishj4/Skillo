@@ -233,7 +233,7 @@ export function PhonePracticeModal({
         />
       </div>
 
-      <div onKeyDown={handleKeyDown} className="p-6 sm:p-7">
+      <div className="p-6 sm:p-7">
         {finished ? (
           <div className="py-4 space-y-5 text-center step-enter">
             <div className="w-14 h-14 rounded-2xl bg-deep-green-soft text-deep-green flex items-center justify-center mx-auto check-pop">
@@ -293,6 +293,7 @@ export function PhonePracticeModal({
                     onClick={() => {
                       if (!checked) setSelectedIndex(idx);
                     }}
+                    onKeyDown={handleKeyDown}
                     className={`w-full min-h-[52px] p-4 rounded-xl text-left text-[17px] leading-snug flex items-center justify-between gap-3 transition-[background-color,color,opacity] duration-[220ms] ease-[var(--ease-enter)] ${
                       checked ? "cursor-default pointer-events-none" : ""
                     } ${cardClasses}`}

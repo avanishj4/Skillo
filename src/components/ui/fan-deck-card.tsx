@@ -68,6 +68,7 @@ export const FanDeckCard = memo(function FanDeckCard({
   const timers = useRef<number[]>([]);
   const hoverTimerRef = useRef<number | null>(null);
   const overTimerRef = useRef<number | null>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
 
   // Clear pending animation and debounce timers on unmount
   useEffect(() => {
@@ -241,39 +242,24 @@ export const FanDeckCard = memo(function FanDeckCard({
 
   return (
     <section
+      ref={sectionRef}
       className={`fd ${className}`}
       data-motion={motionMode}
       data-open={open || undefined}
       data-animating={isAnimating || undefined}
       aria-label={label}
-      onPointerEnter={(e) => {
-        if (e.pointerType !== "touch" && !activeExpandedId) {
-          scheduleOpen(true);
-        }
-      }}
-      onPointerLeave={() => {
-        scheduleOpen(false);
-        scheduleOver(null);
-      }}
-      onFocus={() => {
-        if (!activeExpandedId) {
-          if (hoverTimerRef.current !== null) {
-            window.clearTimeout(hoverTimerRef.current);
-            hoverTimerRef.current = null;
-          }
-          setOpen(true);
-        }
-      }}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-          setOpen(false);
-          setOver(null);
-        }
-      }}
-      onKeyDown={onKey}
     >
       <div
         className="fd__hand"
+        onPointerEnter={(e) => {
+          if (e.pointerType !== "touch" && !activeExpandedId) {
+            scheduleOpen(true);
+          }
+        }}
+        onPointerLeave={() => {
+          scheduleOpen(false);
+          scheduleOver(null);
+        }}
         onPointerDown={(e) => {
           didSwipe.current = false;
           swipe.current = {
@@ -368,6 +354,26 @@ export const FanDeckCard = memo(function FanDeckCard({
                     data-has-action={Boolean(top && c.quickAction) || undefined}
                     style={cardStyle}
                     onClick={() => handleCardClick(c.id)}
+                    onKeyDown={onKey}
+                    onFocus={() => {
+                      if (!activeExpandedId) {
+                        if (hoverTimerRef.current !== null) {
+                          window.clearTimeout(hoverTimerRef.current);
+                          hoverTimerRef.current = null;
+                        }
+                        setOpen(true);
+                      }
+                    }}
+                    onBlur={(e) => {
+                      if (
+                        !sectionRef.current?.contains(
+                          e.relatedTarget as Node | null
+                        )
+                      ) {
+                        setOpen(false);
+                        setOver(null);
+                      }
+                    }}
                     aria-current={top || undefined}
                     tabIndex={top ? 0 : -1}
                   >
@@ -404,6 +410,7 @@ export const FanDeckCard = memo(function FanDeckCard({
         <button
           type="button"
           onClick={() => deal(-1)}
+          onKeyDown={onKey}
           aria-label="Previous card"
         >
           ←
@@ -417,7 +424,12 @@ export const FanDeckCard = memo(function FanDeckCard({
             · {topPosition} of {n}
           </span>
         </span>
-        <button type="button" onClick={() => deal(1)} aria-label="Next card">
+        <button
+          type="button"
+          onClick={() => deal(1)}
+          onKeyDown={onKey}
+          aria-label="Next card"
+        >
           →
         </button>
       </div>

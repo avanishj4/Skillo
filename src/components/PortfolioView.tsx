@@ -23,7 +23,7 @@ import {
   validateGitHubRepoUrl,
   validatePortfolioFile,
 } from "@/lib/portfolio-files";
-import { safeExternalUrl } from "@/lib/utils";
+import { safeExternalUrl, handleTabListKeyDown } from "@/lib/utils";
 import type {
   PortfolioAttachmentMeta,
   PortfolioHackathonItem,
@@ -330,7 +330,16 @@ export function PortfolioView({
                 type="button"
                 role="tab"
                 aria-selected={active}
+                tabIndex={active ? 0 : -1}
                 onClick={() => setSubTab(tab.id)}
+                onKeyDown={(e) =>
+                  handleTabListKeyDown(
+                    e,
+                    ["projects", "hackathons"] as const,
+                    subTab,
+                    setSubTab
+                  )
+                }
                 className={`relative z-10 min-h-[44px] px-3 rounded-xl text-sm font-semibold transition-colors duration-[var(--duration-tab)] ${
                   active
                     ? "text-white"
@@ -425,7 +434,7 @@ export function PortfolioView({
                         type="button"
                         onClick={() => openEditProject(proj)}
                         aria-label={`Edit ${proj.title}`}
-                        className="min-w-[40px] min-h-[40px] rounded-xl bg-slate-soft text-text-secondary hover:bg-periwinkle-soft hover:text-text-primary inline-flex items-center justify-center"
+                        className="min-w-[44px] min-h-[44px] rounded-xl bg-slate-soft text-text-secondary hover:bg-periwinkle-soft hover:text-text-primary inline-flex items-center justify-center"
                       >
                         <Pencil className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -433,7 +442,7 @@ export function PortfolioView({
                         type="button"
                         onClick={() => onDeleteProject(proj.id)}
                         aria-label={`Delete ${proj.title}`}
-                        className="min-w-[40px] min-h-[40px] rounded-xl bg-slate-soft text-text-secondary hover:bg-urgent-bg hover:text-urgent-ink inline-flex items-center justify-center"
+                        className="min-w-[44px] min-h-[44px] rounded-xl bg-slate-soft text-text-secondary hover:bg-urgent-bg hover:text-urgent-ink inline-flex items-center justify-center"
                       >
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -462,7 +471,7 @@ export function PortfolioView({
                         href={safeExternalUrl(proj.repoUrl)!}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-periwinkle-soft text-sm font-semibold text-text-primary hover:bg-periwinkle inline-flex items-center gap-1.5"
+                        className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-periwinkle-soft text-sm font-semibold text-text-primary hover:bg-periwinkle inline-flex items-center gap-1.5"
                       >
                         <span>GitHub repo</span>
                         <ExternalLink className="w-3.5 h-3.5 text-teal" aria-hidden="true" />
@@ -473,7 +482,7 @@ export function PortfolioView({
                         key={att.id}
                         type="button"
                         onClick={() => void handleDownload(att)}
-                        className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-teal-soft text-sm font-semibold text-text-primary hover:bg-aqua-soft inline-flex items-center gap-1.5"
+                        className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-teal-soft text-sm font-semibold text-text-primary hover:bg-aqua-soft inline-flex items-center gap-1.5"
                       >
                         <Download className="w-3.5 h-3.5 text-teal" aria-hidden="true" />
                         <span className="truncate max-w-[160px]">{att.name}</span>
@@ -533,7 +542,7 @@ export function PortfolioView({
                         type="button"
                         onClick={() => openEditHackathon(hack)}
                         aria-label={`Edit ${hack.name}`}
-                        className="min-w-[40px] min-h-[40px] rounded-xl bg-slate-soft text-text-secondary hover:bg-periwinkle-soft hover:text-text-primary inline-flex items-center justify-center"
+                        className="min-w-[44px] min-h-[44px] rounded-xl bg-slate-soft text-text-secondary hover:bg-periwinkle-soft hover:text-text-primary inline-flex items-center justify-center"
                       >
                         <Pencil className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -541,7 +550,7 @@ export function PortfolioView({
                         type="button"
                         onClick={() => onDeleteHackathon(hack.id)}
                         aria-label={`Delete ${hack.name}`}
-                        className="min-w-[40px] min-h-[40px] rounded-xl bg-slate-soft text-text-secondary hover:bg-urgent-bg hover:text-urgent-ink inline-flex items-center justify-center"
+                        className="min-w-[44px] min-h-[44px] rounded-xl bg-slate-soft text-text-secondary hover:bg-urgent-bg hover:text-urgent-ink inline-flex items-center justify-center"
                       >
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -562,7 +571,7 @@ export function PortfolioView({
                         href={safeExternalUrl(hack.repoUrl)!}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-periwinkle-soft text-sm font-semibold text-text-primary hover:bg-periwinkle inline-flex items-center gap-1.5"
+                        className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-periwinkle-soft text-sm font-semibold text-text-primary hover:bg-periwinkle inline-flex items-center gap-1.5"
                       >
                         <span>GitHub repo</span>
                         <ExternalLink className="w-3.5 h-3.5 text-teal" aria-hidden="true" />
@@ -573,7 +582,7 @@ export function PortfolioView({
                         key={att.id}
                         type="button"
                         onClick={() => void handleDownload(att)}
-                        className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-teal-soft text-sm font-semibold text-text-primary hover:bg-aqua-soft inline-flex items-center gap-1.5"
+                        className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-teal-soft text-sm font-semibold text-text-primary hover:bg-aqua-soft inline-flex items-center gap-1.5"
                       >
                         <Download className="w-3.5 h-3.5 text-teal" aria-hidden="true" />
                         <span className="truncate max-w-[160px]">{att.name}</span>
