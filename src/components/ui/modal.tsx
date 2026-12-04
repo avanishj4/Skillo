@@ -43,7 +43,8 @@ export interface AppModalProps {
   subtitle?: string;
   headerMeta?: ReactNode;
   headerTone?: ModalHeaderTone;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
+  fullScreenMobile?: boolean;
   layoutId?: string;
   closeDisabled?: boolean;
   closeLabel?: string;
@@ -57,6 +58,7 @@ const SIZE_CLASSES: Record<NonNullable<AppModalProps["size"]>, string> = {
   sm: "sm:max-w-md",
   md: "sm:max-w-lg",
   lg: "sm:max-w-2xl",
+  xl: "sm:max-w-4xl",
 };
 
 /**
@@ -74,6 +76,7 @@ export function AppModal({
   headerMeta,
   headerTone = "periwinkle-soft",
   size = "md",
+  fullScreenMobile = false,
   layoutId,
   closeDisabled = false,
   closeLabel = "Close",
@@ -239,7 +242,10 @@ export function AppModal({
               : undefined
           }
           className={cn(
-            "w-full rounded-t-3xl sm:rounded-3xl bg-bg-surface shadow-[var(--shadow-overlay)] overflow-hidden flex flex-col max-h-[90dvh]",
+            "w-full bg-bg-surface shadow-[var(--shadow-overlay)] overflow-hidden flex flex-col",
+            fullScreenMobile
+              ? "h-[100dvh] max-h-[100dvh] rounded-none sm:h-auto sm:max-h-[90dvh] sm:rounded-3xl"
+              : "rounded-t-3xl sm:rounded-3xl max-h-[90dvh]",
             SIZE_CLASSES[size]
           )}
         >

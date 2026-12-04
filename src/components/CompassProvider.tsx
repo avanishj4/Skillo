@@ -21,16 +21,37 @@ import {
   applyRadarDelta,
   loadCompassState,
   loadCustomOpportunities,
+  loadPortfolio,
   loadQuizHistory,
+  loadRoadmap,
   loadSavedOpportunities,
   loadStreakHistory,
+  migrateLegacySprintToRoadmap,
   resetCompassState,
   saveCompassState,
   saveCustomOpportunities,
+  savePortfolio,
   saveQuizHistory,
+  saveRoadmap,
   saveSavedOpportunities,
   saveStreakHistory,
 } from "@/lib/storage";
+import { deletePortfolioFileBlob } from "@/lib/portfolio-files";
+import {
+  applyAutomaticLighterToRoadmap,
+  applyCustomLighterToRoadmap,
+} from "@/lib/lighter-plan";
+import {
+  advanceRoadmapDay,
+  buildRoadmapOutline,
+  completeActiveDayTasks,
+  ensureWeekDaysGenerated,
+  getActiveRoadmapPointers,
+  moveRoadmapTaskToTomorrow,
+  projectActiveSprint,
+  regenerateRemainingRoadmap,
+  toggleRoadmapTask,
+} from "@/lib/roadmap";
 import { appendQuizAttempt } from "@/lib/quiz-history";
 import { type ProgressSummary } from "@/lib/progress-config";
 import {
@@ -49,10 +70,17 @@ import {
   type StreakStats,
 } from "@/lib/streak";
 import type {
+  CommitmentDuration,
+  LighterChangeId,
+  LighterReasonId,
   MatchedOpportunity,
   OpportunityPrepStatus,
   OpportunityType,
+  PortfolioHackathonItem,
+  PortfolioProjectItem,
+  PortfolioStore,
   QuizAttempt,
+  Roadmap,
   SavedOpportunityEntry,
   SkillCheckResults,
   SkillLevel,
@@ -71,6 +99,19 @@ interface CompassContextValue {
   profile: StudentProfile | null;
   baselineRadar: SkillRadar | null;
   sprint: WeeklySprint | null;
+  roadmap: Roadmap | null;
+  roadmapOpen: boolean;
+  setRoadmapOpen: (v: boolean) => void;
+  isGeneratingDay: boolean;
+  portfolio: PortfolioStore;
+  pendingPortfolioPrefill: {
+    title: string;
+    summary: string;
+    sourceWeekNumber?: number;
+  } | null;
+  setPendingPortfolioPrefill: (
+    v: { title: string; summary: string; sourceWeekNumber?: number } | null
+  ) => void;
   logs: VerificationLog[];
   isBusy: boolean;
   pinnedNeedsRealign: boolean;
@@ -113,8 +154,24 @@ interface CompassContextValue {
   handleDiagnosticComplete: (result: {
     profile: StudentProfile;
     sprint: WeeklySprint;
+    roadmap?: Roadmap;
     mode: SprintMode;
+    openRoadmapPopup?: boolean;
   }) => void;
+  handleStartNextDay: () => Promise<void>;
+  handleOpenRoadmapWeek: (monthIndex: number, weekIndex: number) => void;
+  handleApplyAutoLighter: (fallbackSprint?: WeeklySprint) => void;
+  handleApplyCustomLighter: (
+    reason: LighterReasonId,
+    changes: LighterChangeId[],
+    otherText?: string
+  ) => void;
+  addPortfolioProject: (item: PortfolioProjectItem) => void;
+  updatePortfolioProject: (item: PortfolioProjectItem) => void;
+  deletePortfolioProject: (id: string) => void;
+  addPortfolioHackathon: (item: PortfolioHackathonItem) => void;
+  updatePortfolioHackathon: (item: PortfolioHackathonItem) => void;
+  deletePortfolioHackathon: (id: string) => void;
   handleReplan: (
     constraint: string,
     mode: "constraint" | "week2" | "realign"
@@ -125,6 +182,10 @@ interface CompassContextValue {
       name: string;
       stream: StreamId;
       focusTopic?: string;
+      topics?: string[];
+      includeProjects?: boolean;
+      includeHackathons?: boolean;
+      durationMonths?: CommitmentDuration;
       goal: string;
       hoursPerWeek: number;
       level: SkillLevel;
@@ -155,6 +216,19 @@ export function CompassProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [baselineRadar, setBaselineRadar] = useState<SkillRadar | null>(null);
   const [sprint, setSprint] = useState<WeeklySprint | null>(null);
+  const [roadmap, setRoadmap] = useState<Roadmap | null>(null);
+  const [roadmapOpen, setRoadmapOpen] = useState(false);
+  const [isGeneratingDay, setIsGeneratingDay] = useState(false);
+  const [portfolio, setPortfolio] = useState<PortfolioStore>({
+    version: 1,
+    projects: [],
+    hackathons: [],
+  });
+  const [pendingPortfolioPrefill, setPendingPortfolioPrefill] = useState<{
+    title: string;
+    summary: string;
+    sourceWeekNumber?: number;
+  } | null>(null);
   const [logs, setLogs] = useState<VerificationLog[]>([]);
   const [isBusy, setIsBusy] = useState(false);
   const [pinnedNeedsRealign, setPinnedNeedsRealign] = useState(false);
@@ -179,12 +253,14 @@ export function CompassProvider({ children }: { children: ReactNode }) {
   const [quizHistory, setQuizHistory] = useState<QuizAttempt[]>([]);
   const [sprintUndoSnapshot, setSprintUndoSnapshot] = useState<{
     sprint: WeeklySprint;
+    roadmap: Roadmap | null;
     completedDates: string[];
     scheduledDates: string[];
     label: string;
   } | null>(null);
   const sprintUndoRef = useRef<{
     sprint: WeeklySprint;
+    roadmap: Roadmap | null;
     completedDates: string[];
     scheduledDates: string[];
     label: string;
@@ -262,10 +338,13 @@ export function CompassProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const saved = loadCompassState();
+    const savedRoadmap = loadRoadmap();
+    const savedPortfolio = loadPortfolio();
     const streakHist = loadStreakHistory();
     const savedOpps = loadSavedOpportunities();
     const customOpps = loadCustomOpportunities();
     const loadedQuiz = loadQuizHistory();
+    setPortfolio(savedPortfolio);
     setSavedOpportunities(savedOpps);
     setCustomOpportunities(customOpps);
     setQuizHistory(loadedQuiz.attempts);
@@ -273,6 +352,12 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       const { sprint: scheduledSprint, changed } = ensureSprintDailySchedule(
         saved.sprint
       );
+      const activeRoadmap =
+        savedRoadmap ?? migrateLegacySprintToRoadmap(saved.profile, scheduledSprint);
+      if (!savedRoadmap) {
+        saveRoadmap(activeRoadmap);
+      }
+      setRoadmap(activeRoadmap);
       setProfile(saved.profile);
       setBaselineRadar(saved.profile.skillRadar);
       setSprint(scheduledSprint);
@@ -291,6 +376,7 @@ export function CompassProvider({ children }: { children: ReactNode }) {
         });
       }
     } else {
+      setRoadmap(savedRoadmap);
       setCompletedDates(streakHist.completedDates);
       setScheduledDates(streakHist.scheduledDates);
     }
@@ -314,6 +400,10 @@ export function CompassProvider({ children }: { children: ReactNode }) {
 
   const handleLoadSampleScenario = useCallback(() => {
     const { sprint: scheduledSprint } = ensureSprintDailySchedule(AARAV_DEMO_SPRINT);
+    const demoRoadmap = migrateLegacySprintToRoadmap(
+      AARAV_DEMO_PROFILE,
+      scheduledSprint
+    );
     setReplanError(null);
     setLastReplanArgs(null);
     setPinnedNeedsRealign(false);
@@ -322,6 +412,8 @@ export function CompassProvider({ children }: { children: ReactNode }) {
     setProfile(AARAV_DEMO_PROFILE);
     setBaselineRadar(AARAV_DEMO_PROFILE.skillRadar);
     setSprint(scheduledSprint);
+    setRoadmap(demoRoadmap);
+    saveRoadmap(demoRoadmap);
     setLogs(AARAV_DEMO_LOGS);
     const demoSaved: SavedOpportunityEntry[] = [
       {
@@ -352,6 +444,10 @@ export function CompassProvider({ children }: { children: ReactNode }) {
     setProfile(null);
     setBaselineRadar(null);
     setSprint(null);
+    setRoadmap(null);
+    setRoadmapOpen(false);
+    setPortfolio({ version: 1, projects: [], hackathons: [] });
+    setPendingPortfolioPrefill(null);
     setLogs([]);
     setShowDiagnostic(false);
     resetCompassState();
@@ -361,18 +457,40 @@ export function CompassProvider({ children }: { children: ReactNode }) {
     (result: {
       profile: StudentProfile;
       sprint: WeeklySprint;
+      roadmap?: Roadmap;
       mode: SprintMode;
+      openRoadmapPopup?: boolean;
     }) => {
       const { sprint: scheduledSprint } = ensureSprintDailySchedule(result.sprint);
+      const nextRoadmap =
+        result.roadmap ??
+        buildRoadmapOutline({
+          topics: result.profile.topics ??
+            (result.profile.focusTopic && result.profile.focusTopic !== "auto"
+              ? result.profile.focusTopic.split(",").map((s) => s.trim()).filter(Boolean)
+              : [result.profile.targetRole]),
+          includeProjects: result.profile.includeProjects ?? true,
+          includeHackathons: result.profile.includeHackathons ?? false,
+          durationMonths: result.profile.durationMonths ?? 3,
+          weeklyHours: result.profile.hoursPerWeek ?? result.profile.weeklyHours,
+          level: result.profile.level ?? 1,
+          goal: result.profile.goal,
+          stream: result.profile.stream,
+        });
       setReplanError(null);
       setLastReplanArgs(null);
       setPinnedNeedsRealign(false);
       setProfile(result.profile);
       setBaselineRadar(result.profile.skillRadar);
       setSprint(scheduledSprint);
+      setRoadmap(nextRoadmap);
+      saveRoadmap(nextRoadmap);
       setLogs([]);
       persist(result.profile, scheduledSprint, []);
       syncStreakForSprint(scheduledSprint, [], [], false);
+      if (result.openRoadmapPopup) {
+        setRoadmapOpen(true);
+      }
     },
     [persist, syncStreakForSprint]
   );
@@ -465,6 +583,10 @@ export function CompassProvider({ children }: { children: ReactNode }) {
         name: string;
         stream: StreamId;
         focusTopic?: string;
+        topics?: string[];
+        includeProjects?: boolean;
+        includeHackathons?: boolean;
+        durationMonths?: CommitmentDuration;
         goal: string;
         hoursPerWeek: number;
         level: SkillLevel;
@@ -473,11 +595,23 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       planRelevantChanged: boolean
     ) => {
       if (!profile) return;
+      const nextTopics =
+        patch.topics && patch.topics.length > 0
+          ? patch.topics
+          : profile.topics;
+      const nextFocusTopic =
+        nextTopics && nextTopics.length > 0
+          ? nextTopics.join(", ")
+          : patch.focusTopic ?? profile.focusTopic;
       const nextProfile: StudentProfile = {
         ...profile,
         name: patch.name,
         stream: patch.stream,
-        focusTopic: patch.focusTopic ?? profile.focusTopic,
+        focusTopic: nextFocusTopic,
+        topics: nextTopics,
+        includeProjects: patch.includeProjects ?? profile.includeProjects,
+        includeHackathons: patch.includeHackathons ?? profile.includeHackathons,
+        durationMonths: patch.durationMonths ?? profile.durationMonths,
         goal: patch.goal,
         hoursPerWeek: patch.hoursPerWeek,
         weeklyHours: patch.hoursPerWeek,
@@ -485,12 +619,39 @@ export function CompassProvider({ children }: { children: ReactNode }) {
         skillCheckResults: patch.skillCheckResults ?? profile.skillCheckResults,
       };
       setProfile(nextProfile);
+
+      if (planRelevantChanged && roadmap) {
+        const updatedRoadmap = regenerateRemainingRoadmap(roadmap, {
+          topics: nextTopics ?? roadmap.topics,
+          includeProjects:
+            patch.includeProjects ?? roadmap.includeProjects,
+          includeHackathons:
+            patch.includeHackathons ?? roadmap.includeHackathons,
+          durationMonths:
+            patch.durationMonths ?? roadmap.durationMonths,
+          weeklyHours: patch.hoursPerWeek,
+          level: patch.level,
+        });
+        const nextSprint = projectActiveSprint(
+          updatedRoadmap,
+          sprint,
+          nextProfile
+        );
+        setRoadmap(updatedRoadmap);
+        saveRoadmap(updatedRoadmap);
+        setSprint(nextSprint);
+        setProfileNeedsPlanUpdate(false);
+        persist(nextProfile, nextSprint, logs);
+        showToast("Roadmap updated while keeping completed work");
+        return;
+      }
+
       if (planRelevantChanged) {
         setProfileNeedsPlanUpdate(true);
       }
       persist(nextProfile, sprint, logs);
     },
-    [logs, persist, profile, sprint]
+    [logs, persist, profile, roadmap, showToast, sprint]
   );
 
   const handleUpdatePlanFromProfile = useCallback(async () => {
@@ -567,6 +728,10 @@ export function CompassProvider({ children }: { children: ReactNode }) {
     sprintUndoRef.current = null;
     setSprintUndoSnapshot(null);
     setSprint(snap.sprint);
+    if (snap.roadmap) {
+      setRoadmap(snap.roadmap);
+      saveRoadmap(snap.roadmap);
+    }
     setCompletedDates(snap.completedDates);
     setScheduledDates(snap.scheduledDates);
     setStreakCelebrationVisible(false);
@@ -580,12 +745,14 @@ export function CompassProvider({ children }: { children: ReactNode }) {
   const recordUndoToast = useCallback(
     (
       prevSprint: WeeklySprint,
+      prevRoadmap: Roadmap | null,
       prevCompleted: string[],
       prevScheduled: string[],
       label: string
     ) => {
       const snapshot = {
         sprint: prevSprint,
+        roadmap: prevRoadmap,
         completedDates: prevCompleted,
         scheduledDates: prevScheduled,
         label,
@@ -597,9 +764,63 @@ export function CompassProvider({ children }: { children: ReactNode }) {
     [restoreSprintSnapshot, showToast]
   );
 
+  const markLocalTodayCompleteForRoadmap = useCallback(
+    (nextRoadmap: Roadmap, nextSprint: WeeklySprint, announce: boolean) => {
+      const localToday = toLocalDateKey();
+      const ptr = getActiveRoadmapPointers(nextRoadmap);
+      const dayDone =
+        ptr !== null &&
+        ptr.day.tasks.length > 0 &&
+        ptr.day.tasks.every((t) => t.done);
+      const nextScheduled = normalizeDateKeys([...scheduledDates, localToday]);
+      let nextCompleted = completedDates;
+      if (dayDone) {
+        nextCompleted = normalizeDateKeys([...completedDates, localToday]);
+      } else {
+        nextCompleted = syncTodayCompletion(completedDates, nextSprint, localToday);
+      }
+      setScheduledDates(nextScheduled);
+      setCompletedDates(nextCompleted);
+      saveStreakHistory({
+        completedDates: nextCompleted,
+        scheduledDates: nextScheduled,
+      });
+      if (announce && dayDone && !completedDates.includes(localToday)) {
+        setStreakCelebrationVisible(true);
+      }
+    },
+    [completedDates, scheduledDates]
+  );
+
   const handleToggleChecklist = useCallback(
     (section: "skill" | "project" | "hackathon", itemId: string) => {
       if (!profile || !sprint) return;
+
+      if (roadmap) {
+        const ptr = getActiveRoadmapPointers(roadmap);
+        const inActiveDay = ptr?.day.tasks.some((t) => t.id === itemId);
+        if (inActiveDay) {
+          const { roadmap: nextRoadmap, toggledDone } = toggleRoadmapTask(
+            roadmap,
+            itemId
+          );
+          const nextSprint = projectActiveSprint(nextRoadmap, sprint, profile);
+          setRoadmap(nextRoadmap);
+          saveRoadmap(nextRoadmap);
+          setSprint(nextSprint);
+          persist(profile, nextSprint, logs);
+          markLocalTodayCompleteForRoadmap(nextRoadmap, nextSprint, true);
+          recordUndoToast(
+            sprint,
+            roadmap,
+            completedDates,
+            scheduledDates,
+            toggledDone ? "Task completed" : "Task marked incomplete"
+          );
+          return;
+        }
+      }
+
       let toggledDone = false;
       const toggle = (items?: typeof sprint.skillTask.checklist) =>
         items?.map((item) => {
@@ -635,6 +856,7 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       syncStreakForSprint(nextSprint, completedDates, scheduledDates, true);
       recordUndoToast(
         sprint,
+        roadmap,
         completedDates,
         scheduledDates,
         toggledDone ? "Task completed" : "Task marked incomplete"
@@ -643,9 +865,11 @@ export function CompassProvider({ children }: { children: ReactNode }) {
     [
       completedDates,
       logs,
+      markLocalTodayCompleteForRoadmap,
       persist,
       profile,
       recordUndoToast,
+      roadmap,
       scheduledDates,
       sprint,
       syncStreakForSprint,
@@ -657,6 +881,30 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       targets: Array<{ section: "skill" | "project" | "hackathon"; itemId: string }>
     ) => {
       if (!profile || !sprint || targets.length === 0) return;
+
+      if (roadmap) {
+        const ptr = getActiveRoadmapPointers(roadmap);
+        const targetIds = new Set(targets.map((t) => t.itemId));
+        const matchesDay = ptr?.day.tasks.some((t) => targetIds.has(t.id));
+        if (matchesDay) {
+          const nextRoadmap = completeActiveDayTasks(roadmap);
+          const nextSprint = projectActiveSprint(nextRoadmap, sprint, profile);
+          setRoadmap(nextRoadmap);
+          saveRoadmap(nextRoadmap);
+          setSprint(nextSprint);
+          persist(profile, nextSprint, logs);
+          markLocalTodayCompleteForRoadmap(nextRoadmap, nextSprint, true);
+          recordUndoToast(
+            sprint,
+            roadmap,
+            completedDates,
+            scheduledDates,
+            "Tasks completed"
+          );
+          return;
+        }
+      }
+
       const skillIds = new Set(
         targets.filter((t) => t.section === "skill").map((t) => t.itemId)
       );
@@ -694,14 +942,22 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       setSprint(nextSprint);
       persist(profile, nextSprint, logs);
       syncStreakForSprint(nextSprint, completedDates, scheduledDates, true);
-      recordUndoToast(sprint, completedDates, scheduledDates, "Tasks completed");
+      recordUndoToast(
+        sprint,
+        roadmap,
+        completedDates,
+        scheduledDates,
+        "Tasks completed"
+      );
     },
     [
       completedDates,
       logs,
+      markLocalTodayCompleteForRoadmap,
       persist,
       profile,
       recordUndoToast,
+      roadmap,
       scheduledDates,
       sprint,
       syncStreakForSprint,
@@ -711,6 +967,27 @@ export function CompassProvider({ children }: { children: ReactNode }) {
   const handleMoveTaskToTomorrow = useCallback(
     (section: "skill" | "project" | "hackathon", itemId: string) => {
       if (!profile || !sprint) return;
+
+      if (roadmap) {
+        const res = moveRoadmapTaskToTomorrow(roadmap, itemId);
+        if (res.moved) {
+          const nextSprint = projectActiveSprint(res.roadmap, sprint, profile);
+          setRoadmap(res.roadmap);
+          saveRoadmap(res.roadmap);
+          setSprint(nextSprint);
+          persist(profile, nextSprint, logs);
+          markLocalTodayCompleteForRoadmap(res.roadmap, nextSprint, false);
+          recordUndoToast(
+            sprint,
+            roadmap,
+            completedDates,
+            scheduledDates,
+            "Moved to tomorrow"
+          );
+          return;
+        }
+      }
+
       const { sprint: nextSprint, moved } = moveTaskToTomorrow(
         sprint,
         section,
@@ -722,7 +999,138 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       setSprint(nextSprint);
       persist(profile, nextSprint, logs);
       syncStreakForSprint(nextSprint, completedDates, scheduledDates, false);
-      recordUndoToast(sprint, completedDates, scheduledDates, "Moved to tomorrow");
+      recordUndoToast(
+        sprint,
+        roadmap,
+        completedDates,
+        scheduledDates,
+        "Moved to tomorrow"
+      );
+    },
+    [
+      completedDates,
+      logs,
+      markLocalTodayCompleteForRoadmap,
+      persist,
+      profile,
+      recordUndoToast,
+      roadmap,
+      scheduledDates,
+      sprint,
+      syncStreakForSprint,
+    ]
+  );
+
+  const handleStartNextDay = useCallback(async () => {
+    if (!profile || !sprint || !roadmap) return;
+    const prevRoadmap = roadmap;
+    const nextWeekMissing =
+      roadmap.currentDayIndex >= 4 &&
+      roadmap.currentWeekIndex + 1 <
+        (roadmap.months[roadmap.currentMonthIndex]?.weeks.length ?? 0) &&
+      !roadmap.months[roadmap.currentMonthIndex]?.weeks[
+        roadmap.currentWeekIndex + 1
+      ]?.daysGenerated;
+
+    if (nextWeekMissing) {
+      setIsGeneratingDay(true);
+      try {
+        const res = await fetch("/api/roadmap/week", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            roadmap,
+            monthIndex: roadmap.currentMonthIndex,
+            weekIndex: roadmap.currentWeekIndex + 1,
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { roadmap?: Roadmap };
+          if (data.roadmap) {
+            const advanced = advanceRoadmapDay(data.roadmap);
+            const nextSprint = projectActiveSprint(
+              advanced.roadmap,
+              sprint,
+              profile
+            );
+            setRoadmap(advanced.roadmap);
+            saveRoadmap(advanced.roadmap);
+            setSprint(nextSprint);
+            persist(profile, nextSprint, logs);
+            showToast(
+              advanced.boundary === "complete"
+                ? "Roadmap complete"
+                : `Started Day ${getActiveRoadmapPointers(advanced.roadmap)?.globalDayNumber ?? ""}`
+            );
+            return;
+          }
+        }
+      } catch {
+        // Fall through to instant local deterministic generation
+      } finally {
+        setIsGeneratingDay(false);
+      }
+    }
+
+    const advanced = advanceRoadmapDay(prevRoadmap);
+    const nextSprint = projectActiveSprint(advanced.roadmap, sprint, profile);
+    setRoadmap(advanced.roadmap);
+    saveRoadmap(advanced.roadmap);
+    setSprint(nextSprint);
+    persist(profile, nextSprint, logs);
+    const ptr = getActiveRoadmapPointers(advanced.roadmap);
+    showToast(
+      advanced.boundary === "complete"
+        ? "Roadmap complete"
+        : ptr
+          ? `Day ${ptr.globalDayNumber} ready`
+          : "Next day ready"
+    );
+  }, [logs, persist, profile, roadmap, showToast, sprint]);
+
+  const handleOpenRoadmapWeek = useCallback(
+    (monthIndex: number, weekIndex: number) => {
+      if (!roadmap) return;
+      const updated = ensureWeekDaysGenerated(roadmap, monthIndex, weekIndex);
+      if (updated !== roadmap) {
+        setRoadmap(updated);
+        saveRoadmap(updated);
+      }
+    },
+    [roadmap]
+  );
+
+  const handleApplyAutoLighter = useCallback(
+    (fallbackSprint?: WeeklySprint) => {
+      if (!profile || !sprint) return;
+      if (roadmap) {
+        const { roadmap: nextRoadmap } = applyAutomaticLighterToRoadmap(roadmap);
+        const nextSprint = projectActiveSprint(nextRoadmap, sprint, profile);
+        setRoadmap(nextRoadmap);
+        saveRoadmap(nextRoadmap);
+        setSprint(nextSprint);
+        persist(profile, nextSprint, logs);
+        recordUndoToast(
+          sprint,
+          roadmap,
+          completedDates,
+          scheduledDates,
+          "Made today's plan lighter"
+        );
+        return;
+      }
+      if (!fallbackSprint) return;
+      const { sprint: scheduled } = ensureSprintDailySchedule(fallbackSprint);
+      setSprint(scheduled);
+      persist(profile, scheduled, logs);
+      syncStreakForSprint(scheduled, completedDates, scheduledDates, false);
+      recordUndoToast(
+        sprint,
+        null,
+        completedDates,
+        scheduledDates,
+        "Made today's plan lighter"
+      );
     },
     [
       completedDates,
@@ -730,11 +1138,124 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       persist,
       profile,
       recordUndoToast,
+      roadmap,
       scheduledDates,
       sprint,
       syncStreakForSprint,
     ]
   );
+
+  const handleApplyCustomLighter = useCallback(
+    (
+      reason: LighterReasonId,
+      changes: LighterChangeId[],
+      otherText?: string
+    ) => {
+      if (!profile || !sprint || !roadmap) return;
+      const { roadmap: nextRoadmap } = applyCustomLighterToRoadmap(
+        roadmap,
+        reason,
+        changes,
+        otherText
+      );
+      const nextSprint = projectActiveSprint(nextRoadmap, sprint, profile);
+      setRoadmap(nextRoadmap);
+      saveRoadmap(nextRoadmap);
+      setSprint(nextSprint);
+      persist(profile, nextSprint, logs);
+      recordUndoToast(
+        sprint,
+        roadmap,
+        completedDates,
+        scheduledDates,
+        "Made today's plan lighter"
+      );
+    },
+    [
+      completedDates,
+      logs,
+      persist,
+      profile,
+      recordUndoToast,
+      roadmap,
+      scheduledDates,
+      sprint,
+    ]
+  );
+
+  const addPortfolioProject = useCallback((item: PortfolioProjectItem) => {
+    setPortfolio((prev) => {
+      const next: PortfolioStore = {
+        ...prev,
+        projects: [item, ...prev.projects.filter((p) => p.id !== item.id)],
+      };
+      savePortfolio(next);
+      return next;
+    });
+  }, []);
+
+  const updatePortfolioProject = useCallback((item: PortfolioProjectItem) => {
+    setPortfolio((prev) => {
+      const next: PortfolioStore = {
+        ...prev,
+        projects: prev.projects.map((p) => (p.id === item.id ? item : p)),
+      };
+      savePortfolio(next);
+      return next;
+    });
+  }, []);
+
+  const deletePortfolioProject = useCallback((id: string) => {
+    setPortfolio((prev) => {
+      const target = prev.projects.find((p) => p.id === id);
+      for (const att of target?.attachments ?? []) {
+        void deletePortfolioFileBlob(att.id);
+      }
+      const next: PortfolioStore = {
+        ...prev,
+        projects: prev.projects.filter((p) => p.id !== id),
+      };
+      savePortfolio(next);
+      return next;
+    });
+  }, []);
+
+  const addPortfolioHackathon = useCallback((item: PortfolioHackathonItem) => {
+    setPortfolio((prev) => {
+      const next: PortfolioStore = {
+        ...prev,
+        hackathons: [item, ...prev.hackathons.filter((h) => h.id !== item.id)],
+      };
+      savePortfolio(next);
+      return next;
+    });
+  }, []);
+
+  const updatePortfolioHackathon = useCallback((item: PortfolioHackathonItem) => {
+    setPortfolio((prev) => {
+      const next: PortfolioStore = {
+        ...prev,
+        hackathons: prev.hackathons.map((h) => (h.id === item.id ? item : h)),
+      };
+      savePortfolio(next);
+      return next;
+    });
+  }, []);
+
+  const deletePortfolioHackathon = useCallback((id: string) => {
+    setPortfolio((prev) => {
+      const target = prev.hackathons.find((h) => h.id === id);
+      for (const att of target?.attachments ?? []) {
+        void deletePortfolioFileBlob(att.id);
+      }
+      const next: PortfolioStore = {
+        ...prev,
+        hackathons: prev.hackathons.filter((h) => h.id !== id),
+      };
+      savePortfolio(next);
+      return next;
+    });
+  }, []);
 
   const setOpportunityStatus = useCallback(
     (id: string, type: OpportunityType, status: OpportunityPrepStatus) => {
@@ -781,7 +1302,7 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       setSprint(scheduled);
       persist(profile, scheduled, logs);
       syncStreakForSprint(scheduled, completedDates, scheduledDates, false);
-      recordUndoToast(sprint, completedDates, scheduledDates, label);
+      recordUndoToast(sprint, roadmap, completedDates, scheduledDates, label);
     },
     [
       completedDates,
@@ -789,6 +1310,7 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       persist,
       profile,
       recordUndoToast,
+      roadmap,
       scheduledDates,
       sprint,
       syncStreakForSprint,
@@ -841,6 +1363,13 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       profile,
       baselineRadar,
       sprint,
+      roadmap,
+      roadmapOpen,
+      setRoadmapOpen,
+      isGeneratingDay,
+      portfolio,
+      pendingPortfolioPrefill,
+      setPendingPortfolioPrefill,
       logs,
       isBusy,
       pinnedNeedsRealign,
@@ -874,6 +1403,16 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       handleLoadSampleScenario,
       handleReset,
       handleDiagnosticComplete,
+      handleStartNextDay,
+      handleOpenRoadmapWeek,
+      handleApplyAutoLighter,
+      handleApplyCustomLighter,
+      addPortfolioProject,
+      updatePortfolioProject,
+      deletePortfolioProject,
+      addPortfolioHackathon,
+      updatePortfolioHackathon,
+      deletePortfolioHackathon,
       handleReplan,
       handleVerifyResult,
       handleSaveProfile,
@@ -889,6 +1428,11 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       profile,
       baselineRadar,
       sprint,
+      roadmap,
+      roadmapOpen,
+      isGeneratingDay,
+      portfolio,
+      pendingPortfolioPrefill,
       logs,
       isBusy,
       pinnedNeedsRealign,
@@ -920,6 +1464,16 @@ export function CompassProvider({ children }: { children: ReactNode }) {
       handleLoadSampleScenario,
       handleReset,
       handleDiagnosticComplete,
+      handleStartNextDay,
+      handleOpenRoadmapWeek,
+      handleApplyAutoLighter,
+      handleApplyCustomLighter,
+      addPortfolioProject,
+      updatePortfolioProject,
+      deletePortfolioProject,
+      addPortfolioHackathon,
+      updatePortfolioHackathon,
+      deletePortfolioHackathon,
       handleReplan,
       handleVerifyResult,
       handleSaveProfile,

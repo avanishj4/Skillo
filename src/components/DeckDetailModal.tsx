@@ -41,6 +41,12 @@ export interface DeckDetailData {
   resources: DetailResourceLink[];
   isCompleted: boolean;
   canMoveToTomorrow?: boolean;
+  dayTransitionKey?: string;
+  nextDayAction?: {
+    label: string;
+    loading?: boolean;
+    onClick: () => void;
+  };
   verifyAction?: {
     label: string;
     verified: boolean;
@@ -137,19 +143,35 @@ export function DeckDetailModal({
         </button>
       )}
 
-      <button
-        type="button"
-        disabled={data.isCompleted || totalCount === 0}
-        onClick={onComplete}
-        className={`btn-primary-hover flex-1 min-h-[48px] px-6 py-2.5 rounded-xl text-[16px] font-semibold inline-flex items-center justify-center gap-2 ${
-          data.isCompleted
-            ? "bg-deep-green-soft text-text-primary"
-            : "bg-teal text-white hover:bg-deep-green"
-        }`}
-      >
-        <Check className="w-4 h-4" strokeWidth={2.25} aria-hidden="true" />
-        <span>{data.isCompleted ? "Completed" : "Complete"}</span>
-      </button>
+      {data.nextDayAction && data.isCompleted ? (
+        <button
+          type="button"
+          disabled={data.nextDayAction.loading}
+          onClick={data.nextDayAction.onClick}
+          className="btn-primary-hover flex-1 min-h-[48px] px-6 py-2.5 rounded-xl text-[16px] font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2"
+        >
+          <span>
+            {data.nextDayAction.loading
+              ? "Preparing next day…"
+              : data.nextDayAction.label}
+          </span>
+          <ArrowRight className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          disabled={data.isCompleted || totalCount === 0}
+          onClick={onComplete}
+          className={`btn-primary-hover flex-1 min-h-[48px] px-6 py-2.5 rounded-xl text-[16px] font-semibold inline-flex items-center justify-center gap-2 ${
+            data.isCompleted
+              ? "bg-deep-green-soft text-text-primary"
+              : "bg-teal text-white hover:bg-deep-green"
+          }`}
+        >
+          <Check className="w-4 h-4" strokeWidth={2.25} aria-hidden="true" />
+          <span>{data.isCompleted ? "Completed" : "Complete"}</span>
+        </button>
+      )}
     </>
   );
 
@@ -181,13 +203,25 @@ export function DeckDetailModal({
           </span>
         </div>
 
-        {data.checklist.length === 0 ? (
+        {data.nextDayAction?.loading ? (
+          <div className="space-y-2.5" aria-busy="true">
+            <div className="h-12 rounded-2xl bg-slate-soft animate-pulse" />
+            <div className="h-12 rounded-2xl bg-slate-soft animate-pulse" />
+          </div>
+        ) : data.checklist.length === 0 ? (
           <p className="text-[16px] text-text-secondary rounded-2xl bg-slate-soft p-4">
             No tasks scheduled here right now.
           </p>
         ) : (
-          <ul className="space-y-2.5">
-            <AnimatePresence initial={false}>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.ul
+              key={data.dayTransitionKey ?? "checklist"}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18 }}
+              className="space-y-2.5"
+            >
               {data.checklist.map((item) => (
                 <motion.li
                   key={`${item.section}-${item.id}`}
@@ -252,8 +286,8 @@ export function DeckDetailModal({
                   )}
                 </motion.li>
               ))}
-            </AnimatePresence>
-          </ul>
+            </motion.ul>
+          </AnimatePresence>
         )}
       </section>
 

@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { AnimatePresence } from "motion/react";
-import { AlertCircle, ArrowRight, Check, Share2, X } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, Map as MapIcon, Share2, X } from "lucide-react";
 import type {
   DeckDetailData,
   DetailChecklistRow,
@@ -14,10 +14,17 @@ const DeckDetailModal = dynamic(
   () => import("@/components/DeckDetailModal").then((m) => m.DeckDetailModal),
   { ssr: false }
 );
+
+const LighterChooserModal = dynamic(
+  () =>
+    import("@/components/LighterChooserModal").then(
+      (m) => m.LighterChooserModal
+    ),
+  { ssr: false }
+);
 import { Badge, DiffBadge } from "@/components/ui/badge";
 import { FanDeckCard, type DeckCard } from "@/components/ui/fan-deck-card";
 import { Indicator } from "@/components/ui/indicator";
-import { AppModal } from "@/components/ui/modal";
 import { buildTeammatePitch, formatDeadlineLabel, formatWhyForYou } from "@/lib/copy";
 import { previewLighterPlan } from "@/lib/lighter-plan";
 import {
@@ -34,10 +41,14 @@ const TeammatePitchModal = dynamic(
   () => import("@/components/TeammatePitchModal").then((m) => m.TeammatePitchModal),
   { ssr: false }
 );
-import { toLocalDateKey } from "@/lib/schedule";
+import { getActiveRoadmapPointers } from "@/lib/roadmap";
+import { toLocalDateKey, type ScheduledTaskEntry } from "@/lib/schedule";
 import { selectTodaySummary } from "@/lib/selectors";
 import type {
+  LighterChangeId,
+  LighterReasonId,
   QuizAttempt,
+  Roadmap,
   StudentProfile,
   VerificationLog,
   WeeklySprint,
@@ -48,6 +59,8 @@ export type DeckCardId = "today" | "week" | "opportunity";
 interface MissionControlProps {
   profile: StudentProfile;
   sprint: WeeklySprint;
+  roadmap?: Roadmap | null;
+  isGeneratingDay?: boolean;
   logs: VerificationLog[];
   currentStreak: number;
   bestStreak: number;
@@ -74,7 +87,20 @@ interface MissionControlProps {
     section: "skill" | "project" | "hackathon",
     itemId: string
   ) => void;
+  onStartNextDay?: () => void | Promise<void>;
+  onOpenRoadmap?: () => void;
   onApplyLighterPlan?: (nextSprint: WeeklySprint) => void;
+  onApplyAutoLighter?: (fallbackSprint?: WeeklySprint) => void;
+  onApplyCustomLighter?: (
+    reason: LighterReasonId,
+    changes: LighterChangeId[],
+    otherText?: string
+  ) => void;
+  onAddProjectToPortfolio?: (prefill: {
+    title: string;
+    summary: string;
+    sourceWeekNumber?: number;
+  }) => void;
   onQuizComplete?: (attempt: QuizAttempt) => void;
   onStartOwnPlan?: () => void;
 }
@@ -135,6 +161,8 @@ function DeckArtMetric({
 export function MissionControl({
   profile,
   sprint,
+  roadmap = null,
+  isGeneratingDay = false,
   logs,
   currentStreak,
   bestStreak,
@@ -150,7 +178,12 @@ export function MissionControl({
   onToggleChecklist,
   onCompleteCardItems,
   onMoveTaskToTomorrow,
+  onStartNextDay,
+  onOpenRoadmap,
   onApplyLighterPlan,
+  onApplyAutoLighter,
+  onApplyCustomLighter,
+  onAddProjectToPortfolio,
   onQuizComplete,
   onStartOwnPlan,
 }: MissionControlProps) {
@@ -166,17 +199,54 @@ export function MissionControl({
     heading: string;
     key: number;
   } | null>(null);
+  const roadmapHelpId = useId();
+  const lighterHelpId = useId();
 
   const todayKey = toLocalDateKey();
-  const lighterPreview = useMemo(
-    () => (lighterOpen ? previewLighterPlan(sprint, todayKey) : null),
-    [lighterOpen, sprint, todayKey]
+  const activePointers = useMemo(
+    () => (roadmap ? getActiveRoadmapPointers(roadmap) : null),
+    [roadmap]
   );
-  const todaySummary = useMemo(
+
+  const legacyTodaySummary = useMemo(
     () => selectTodaySummary(sprint, todayKey),
     [sprint, todayKey]
   );
-  const todayEntries = todaySummary.tasks;
+
+  const todayEntries: ScheduledTaskEntry[] = useMemo(() => {
+    if (activePointers) {
+      return activePointers.day.tasks.map((t) => ({
+        section: t.section,
+        sectionLabel:
+          t.section === "skill"
+            ? "Learn"
+            : t.section === "project"
+              ? "Project"
+              : "Opportunity",
+        item: {
+          id: t.id,
+          text: t.text,
+          estMinutes: t.estMinutes,
+          done: t.done,
+        },
+      }));
+    }
+    return legacyTodaySummary.tasks;
+  }, [activePointers, legacyTodaySummary.tasks]);
+
+  const todayTotalCount = todayEntries.length;
+  const todayDoneCount = todayEntries.filter((e) => e.item.done).length;
+  const todayMinutes = todayEntries.reduce(
+    (sum, e) => sum + (e.item.estMinutes ?? 20),
+    0
+  );
+  const todayRatio = todayTotalCount > 0 ? todayDoneCount / todayTotalCount : 1;
+  const remainingEntries = todayEntries.filter((e) => !e.item.done);
+  const firstUnfinishedToday = remainingEntries[0];
+  const isRoadmapComplete = Boolean(roadmap?.completed);
+  const allDayTasksDone =
+    !isRoadmapComplete && todayTotalCount > 0 && remainingEntries.length === 0;
+  const nextDayNumber = activePointers ? activePointers.globalDayNumber + 1 : 2;
 
   const learnChecklist = useMemo(
     () => sprint.skillTask.checklist ?? [],
@@ -191,9 +261,16 @@ export function MissionControl({
     [sprint.matchedOpportunity.checklist]
   );
 
-  const todayDoneCount = todaySummary.completedCount;
-  const todayTotalCount = todaySummary.totalCount;
-  const todayRatio = todaySummary.ratio;
+  const nextTaskTarget = firstUnfinishedToday
+    ? {
+        cardId: "today" as const,
+        section: firstUnfinishedToday.section,
+        itemId: firstUnfinishedToday.item.id,
+        text: firstUnfinishedToday.item.text,
+      }
+    : !roadmap
+      ? legacyTodaySummary.nextTaskTarget
+      : null;
 
   const weekChecklistAll: DetailChecklistRow[] = useMemo(
     () => [
@@ -236,42 +313,50 @@ export function MissionControl({
     (projectVerified || projChecklistDone ? 1 : 0) +
     (hackDone ? 1 : 0);
 
-  const todayMinutes = todaySummary.totalMinutes;
-  const firstUnfinishedToday = todaySummary.firstUnfinished;
-  const nextTaskTarget = todaySummary.nextTaskTarget;
-
   const deckCards: DeckCard[] = useMemo(
     () => [
       {
         id: "today",
-        title: "Today's tasks",
-        meta:
-          todayTotalCount > 0
-            ? `${todayDoneCount} of ${todayTotalCount} done · ~${todayMinutes}m`
-            : "All caught up today",
-        blurb: firstUnfinishedToday
-          ? todaySummary.remainingCount > 1
-            ? `${firstUnfinishedToday.item.text} (+${todaySummary.remainingCount - 1} more)`
-            : firstUnfinishedToday.item.text
+        title: isRoadmapComplete ? "Roadmap complete" : "Today's tasks",
+        meta: isRoadmapComplete
+          ? "All months finished"
           : todayTotalCount > 0
-            ? `All ${todayTotalCount} tasks for today are done.`
-            : "Review this week's roadmap or try a 5-minute practice round.",
+            ? `${activePointers ? `Day ${activePointers.globalDayNumber} · ` : ""}${todayDoneCount} of ${todayTotalCount} done · ~${todayMinutes}m`
+            : "All caught up today",
+        blurb: isRoadmapComplete
+          ? "You finished every scheduled week. Review your portfolio or start a new roadmap."
+          : firstUnfinishedToday
+            ? remainingEntries.length > 1
+              ? `${firstUnfinishedToday.item.text} (+${remainingEntries.length - 1} more)`
+              : firstUnfinishedToday.item.text
+            : todayTotalCount > 0
+              ? `All ${todayTotalCount} tasks for today are done. Ready for Day ${nextDayNumber}.`
+              : "Review this week's roadmap or try a 5-minute practice round.",
         tint: "var(--color-periwinkle)",
         ink: "var(--color-text-primary)",
         quickAction:
-          firstUnfinishedToday && onMoveTaskToTomorrow
+          allDayTasksDone && onStartNextDay
             ? {
-                label: "Move to tomorrow",
-                onClick: () =>
-                  onMoveTaskToTomorrow(
-                    firstUnfinishedToday.section,
-                    firstUnfinishedToday.item.id
-                  ),
+                label: isGeneratingDay
+                  ? "Loading..."
+                  : `Start Day ${nextDayNumber}`,
+                onClick: () => void onStartNextDay(),
               }
-            : undefined,
+            : firstUnfinishedToday && onMoveTaskToTomorrow
+              ? {
+                  label: "Move to tomorrow",
+                  onClick: () =>
+                    onMoveTaskToTomorrow(
+                      firstUnfinishedToday.section,
+                      firstUnfinishedToday.item.id
+                    ),
+                }
+              : undefined,
         art: (
           <DeckArtMetric
-            topLabel="Today"
+            topLabel={
+              activePointers ? `Day ${activePointers.globalDayNumber}` : "Today"
+            }
             bigValue={`${todayDoneCount}/${todayTotalCount}`}
             subValue={`~${todayMinutes}m`}
             accentBg="bg-periwinkle-soft"
@@ -320,14 +405,20 @@ export function MissionControl({
       },
     ],
     [
+      activePointers,
+      allDayTasksDone,
       firstUnfinishedToday,
+      isGeneratingDay,
+      isRoadmapComplete,
+      nextDayNumber,
       onMoveTaskToTomorrow,
+      onStartNextDay,
       profile,
+      remainingEntries.length,
       sprint,
       todayDoneCount,
       todayMinutes,
       todayRatio,
-      todaySummary.remainingCount,
       todayTotalCount,
       weekChecklistDone,
       weekChecklistTotal,
@@ -354,12 +445,16 @@ export function MissionControl({
 
       return {
         id: "today",
-        badgeLabel: "Today",
+        badgeLabel: activePointers
+          ? `Day ${activePointers.globalDayNumber}`
+          : "Today",
         badgeTone: "periwinkle",
         headerBg: "bg-periwinkle-soft",
-        title: "Today's tasks",
+        title: activePointers
+          ? `Day ${activePointers.day.dayNumber}: ${activePointers.day.theme}`
+          : "Today's tasks",
         objective:
-          "Finish today's focused steps to move your weekly build forward and keep your streak alive.",
+          "Finish today's focused steps to move your roadmap forward and keep your streak alive.",
         checklist,
         whatYouLearn:
           sprint.skillTask.objectives?.slice(0, 3) ?? [
@@ -370,6 +465,15 @@ export function MissionControl({
         isCompleted:
           checklist.length > 0 && checklist.every((item) => item.done),
         canMoveToTomorrow: true,
+        dayTransitionKey: activePointers?.day.id ?? "today",
+        nextDayAction:
+          !isRoadmapComplete && onStartNextDay
+            ? {
+                label: `Start Day ${nextDayNumber}`,
+                loading: isGeneratingDay,
+                onClick: () => void onStartNextDay(),
+              }
+            : undefined,
       };
     }
 
@@ -451,9 +555,14 @@ export function MissionControl({
       },
     };
   }, [
+    activePointers,
     expandedCardId,
     hackChecklist,
+    isGeneratingDay,
+    isRoadmapComplete,
+    nextDayNumber,
     onOpenVerify,
+    onStartNextDay,
     profile,
     projectVerified,
     skillVerified,
@@ -557,12 +666,29 @@ export function MissionControl({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 lg:hidden">
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenRoadmap && (
+              <div className="flex flex-col items-start lg:items-end gap-0.5">
+                <button
+                  type="button"
+                  onClick={onOpenRoadmap}
+                  aria-describedby={roadmapHelpId}
+                  className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-periwinkle-soft text-text-primary hover:bg-periwinkle inline-flex items-center gap-1.5"
+                >
+                  <MapIcon className="w-4 h-4 text-teal" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Roadmap</span>
+                </button>
+                <span id={roadmapHelpId} className="text-[11px] font-medium text-text-muted">
+                  See all months, weeks, and milestones.
+                </span>
+              </div>
+            )}
+
             <button
               type="button"
               disabled={isBusy}
               onClick={() => setLighterOpen(true)}
-              className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-bg-surface text-text-primary hover:bg-periwinkle-soft"
+              className="lg:hidden min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-bg-surface text-text-primary hover:bg-periwinkle-soft"
             >
               Make it lighter
             </button>
@@ -776,9 +902,27 @@ export function MissionControl({
               Click a card beneath to bring it forward. Click the top card to open details.
             </p>
 
-            {/* Primary CTA on mobile: Start next task / All done for today */}
-            <div className="lg:hidden w-full">
-              {nextTaskTarget ? (
+            {/* Primary CTA on mobile: Start next task / Start Day N+1 / Roadmap complete */}
+            <div className="lg:hidden w-full space-y-2" aria-live="polite">
+              {isRoadmapComplete ? (
+                <div
+                  role="status"
+                  className="w-full rounded-2xl bg-deep-green-soft p-4 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <span className="text-[16px] font-semibold text-text-primary">
+                    Roadmap complete. Great work.
+                  </span>
+                  {onOpenRoadmap && (
+                    <button
+                      type="button"
+                      onClick={onOpenRoadmap}
+                      className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-teal text-white"
+                    >
+                      View roadmap
+                    </button>
+                  )}
+                </div>
+              ) : nextTaskTarget ? (
                 <button
                   type="button"
                   disabled={isBusy}
@@ -789,12 +933,29 @@ export function MissionControl({
                   <ArrowRight className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
                 </button>
               ) : (
-                <div
-                  role="status"
-                  className="w-full min-h-[52px] px-6 py-3 rounded-2xl text-[17px] font-semibold bg-deep-green-soft text-text-primary inline-flex items-center justify-center gap-2"
-                >
-                  <Check className="w-4 h-4 text-deep-green" strokeWidth={2.25} aria-hidden="true" />
-                  <span>All done for today</span>
+                <div className="space-y-2">
+                  <div
+                    role="status"
+                    className="w-full min-h-[52px] px-6 py-3 rounded-2xl text-[17px] font-semibold bg-deep-green-soft text-text-primary inline-flex items-center justify-center gap-2"
+                  >
+                    <Check className="w-4 h-4 text-deep-green" strokeWidth={2.25} aria-hidden="true" />
+                    <span>All done for today</span>
+                  </div>
+                  {onStartNextDay && (
+                    <button
+                      type="button"
+                      disabled={isGeneratingDay}
+                      onClick={() => void onStartNextDay()}
+                      className="btn-primary-hover w-full min-h-[52px] px-6 py-3 rounded-2xl text-[17px] font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2"
+                    >
+                      <span>
+                        {isGeneratingDay
+                          ? "Preparing next day…"
+                          : `Start Day ${nextDayNumber}`}
+                      </span>
+                      <ArrowRight className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -837,11 +998,33 @@ export function MissionControl({
                 </div>
               </div>
 
-              <div className="space-y-2.5 pt-2">
+              <div className="space-y-2.5 pt-2" aria-live="polite">
                 <p className="text-sm font-semibold text-text-muted">
                   Next action
                 </p>
-                {nextTaskTarget ? (
+                {isGeneratingDay ? (
+                  <div className="space-y-2" aria-busy="true">
+                    <div className="h-[52px] rounded-2xl bg-slate-soft animate-pulse" />
+                    <div className="h-[44px] rounded-xl bg-slate-soft animate-pulse" />
+                  </div>
+                ) : isRoadmapComplete ? (
+                  <div className="space-y-2">
+                    <div
+                      role="status"
+                      className="w-full min-h-[52px] px-5 py-3 rounded-2xl text-[17px] font-semibold bg-deep-green-soft text-text-primary inline-flex items-center justify-center gap-2"
+                    >
+                      <Check className="w-4 h-4 text-deep-green" strokeWidth={2.25} aria-hidden="true" />
+                      <span>Roadmap complete</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => router.push("/progress?tab=portfolio")}
+                      className="w-full min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-periwinkle-soft text-text-primary hover:bg-periwinkle"
+                    >
+                      Open portfolio
+                    </button>
+                  </div>
+                ) : nextTaskTarget ? (
                   <button
                     type="button"
                     disabled={isBusy}
@@ -860,24 +1043,59 @@ export function MissionControl({
                       <Check className="w-4 h-4 text-deep-green" strokeWidth={2.25} aria-hidden="true" />
                       <span>All done for today</span>
                     </div>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={verifyOrNextWeek.run}
-                      className="w-full min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-periwinkle-soft text-text-primary hover:bg-periwinkle"
-                    >
-                      {verifyOrNextWeek.label}
-                    </button>
+                    {onStartNextDay ? (
+                      <button
+                        type="button"
+                        disabled={isBusy || isGeneratingDay}
+                        onClick={() => void onStartNextDay()}
+                        className="btn-primary-hover w-full min-h-[48px] px-4 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2"
+                      >
+                        <span>Start Day {nextDayNumber}</span>
+                        <ArrowRight className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={verifyOrNextWeek.run}
+                        className="w-full min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-periwinkle-soft text-text-primary hover:bg-periwinkle"
+                      >
+                        {verifyOrNextWeek.label}
+                      </button>
+                    )}
                   </div>
                 )}
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => setLighterOpen(true)}
-                  className="w-full min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-slate-soft text-text-secondary hover:bg-periwinkle-soft hover:text-text-primary"
-                >
-                  Make it lighter
-                </button>
+
+                {projectVerified && onAddProjectToPortfolio && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAddProjectToPortfolio({
+                        title: sprint.projectMilestone.title,
+                        summary: sprint.projectMilestone.deliverable,
+                        sourceWeekNumber: sprint.weekNumber,
+                      })
+                    }
+                    className="w-full min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-deep-green-soft text-text-primary hover:bg-deep-green hover:text-white"
+                  >
+                    Add project to portfolio
+                  </button>
+                )}
+
+                <div className="space-y-1">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    aria-describedby={lighterHelpId}
+                    onClick={() => setLighterOpen(true)}
+                    className="w-full min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-slate-soft text-text-secondary hover:bg-periwinkle-soft hover:text-text-primary"
+                  >
+                    Make it lighter
+                  </button>
+                  <p id={lighterHelpId} className="text-[11px] font-medium text-text-muted px-1">
+                    Trim or shift today&apos;s tasks without breaking your streak.
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => router.push("/opportunities")}
@@ -935,112 +1153,37 @@ export function MissionControl({
         )}
       </AnimatePresence>
 
-      {/* Make It Lighter Deterministic Preview Modal */}
+      {/* Make It Lighter Two-Mode Modal */}
       <AnimatePresence>
-        {lighterOpen && lighterPreview && (
-          <AppModal
-            title="Make today lighter"
-            headerTone="periwinkle-soft"
-            size="md"
-            headerMeta={
-              <Badge tone="teal-soft" size="sm">
-                Preview plan
-              </Badge>
-            }
+        {lighterOpen && (
+          <LighterChooserModal
+            roadmap={roadmap}
+            sprint={sprint}
             onClose={() => setLighterOpen(false)}
-            footer={
-              lighterPreview.canLighten ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setLighterOpen(false)}
-                    className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-bg-surface text-text-primary hover:bg-periwinkle"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onApplyLighterPlan?.(lighterPreview.nextSprint);
-                      setLighterOpen(false);
-                      setPlanChangeSummary({
-                        heading: "Today's plan is lighter",
-                        key: Date.now(),
-                      });
-                    }}
-                    className="btn-primary-hover min-h-[44px] px-6 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center gap-1.5"
-                  >
-                    <Check className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
-                    <span>Apply</span>
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setLighterOpen(false)}
-                  className="btn-primary-hover min-h-[44px] px-6 py-2 rounded-xl text-sm font-semibold bg-teal text-white hover:bg-deep-green"
-                >
-                  Close
-                </button>
-              )
-            }
-          >
-            <p className="text-[17px] text-text-secondary leading-relaxed">
-              {lighterPreview.reason}
-            </p>
-
-            {lighterPreview.canLighten && (
-              <div className="space-y-4">
-                {/* Before / After comparison */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="rounded-2xl bg-teal-soft p-4 space-y-1">
-                    <p className="text-xs font-semibold text-text-muted">
-                      Today&apos;s load
-                    </p>
-                    <p className="font-[family-name:var(--font-display-stack)] text-xl font-bold text-text-primary tabular-nums inline-flex items-center gap-2">
-                      <span>{lighterPreview.beforeMinutes} min</span>
-                      <ArrowRight className="w-4 h-4 text-teal" aria-hidden="true" />
-                      <span>{lighterPreview.afterMinutes} min</span>
-                    </p>
-                  </div>
-
-                  <div className="rounded-2xl bg-periwinkle-soft p-4 space-y-1">
-                    <p className="text-xs font-semibold text-text-muted">
-                      Shifted to tomorrow
-                    </p>
-                    <p className="font-[family-name:var(--font-display-stack)] text-xl font-bold text-text-primary tabular-nums">
-                      {lighterPreview.movedCount}{" "}
-                      {lighterPreview.movedCount === 1 ? "task" : "tasks"}
-                    </p>
-                  </div>
-                </div>
-
-                {lighterPreview.keptTaskText && (
-                  <div className="rounded-2xl bg-deep-green-soft p-4 space-y-1">
-                    <p className="text-xs font-bold text-deep-green">
-                      Kept today (protects your streak)
-                    </p>
-                    <p className="text-[16px] font-semibold text-text-primary">
-                      {lighterPreview.keptTaskText}
-                    </p>
-                  </div>
-                )}
-
-                {lighterPreview.movedTaskTexts.length > 0 && (
-                  <div className="rounded-2xl bg-slate-soft p-4 space-y-2">
-                    <p className="text-xs font-bold text-text-muted">
-                      Moving to tomorrow (kept in your plan)
-                    </p>
-                    <ul className="space-y-1.5 text-sm font-medium text-text-secondary">
-                      {lighterPreview.movedTaskTexts.map((txt) => (
-                        <li key={txt}>{txt}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            )}
-          </AppModal>
+            onApplyAuto={() => {
+              if (onApplyAutoLighter) {
+                onApplyAutoLighter(previewLighterPlan(sprint, todayKey).nextSprint);
+              } else {
+                const preview = previewLighterPlan(sprint, todayKey);
+                if (preview.canLighten) {
+                  onApplyLighterPlan?.(preview.nextSprint);
+                }
+              }
+              setLighterOpen(false);
+              setPlanChangeSummary({
+                heading: "Today's plan is lighter",
+                key: Date.now(),
+              });
+            }}
+            onApplyCustom={(reason, changes, otherText) => {
+              onApplyCustomLighter?.(reason, changes, otherText);
+              setLighterOpen(false);
+              setPlanChangeSummary({
+                heading: "Today's plan is lighter",
+                key: Date.now(),
+              });
+            }}
+          />
         )}
       </AnimatePresence>
 

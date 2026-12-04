@@ -11,8 +11,10 @@ import {
 } from "lucide-react";
 import { LEVEL_LABELS, STREAM_META } from "@data/questions";
 import { FocusTopicSelector } from "@/components/FocusTopicSelector";
+import { DurationSlider } from "@/components/ui/duration-slider";
 import { Indicator } from "@/components/ui/indicator";
 import { WeeklyHoursSlider } from "@/components/ui/weekly-hours-slider";
+import { formatCommitmentSummary } from "@/lib/roadmap";
 import {
   createSkillCheckSession,
   IDK_OPTION_INDEX,
@@ -21,7 +23,9 @@ import {
   type SkillCheckSession,
 } from "@/lib/skill-check";
 import type {
+  CommitmentDuration,
   DiagnoseRequest,
+  Roadmap,
   SkillLevel,
   SprintMode,
   StreamId,
@@ -33,7 +37,9 @@ interface DiagnosticIntakeProps {
   onComplete: (result: {
     profile: StudentProfile;
     sprint: WeeklySprint;
+    roadmap?: Roadmap;
     mode: SprintMode;
+    openRoadmapPopup?: boolean;
   }) => void;
   onLoadSampleScenario: () => void;
   onBack?: () => void;
@@ -48,6 +54,7 @@ const STREAM_ORDER: StreamId[] = [
 ];
 
 const HOUR_OPTIONS = [4, 8, 12, 16];
+const DURATION_PRESETS: CommitmentDuration[] = [3, 6, 12];
 
 const GOAL_SUGGESTIONS = [
   "Build my first real project",
@@ -57,19 +64,26 @@ const GOAL_SUGGESTIONS = [
 
 const PROGRESS_STEPS = [
   "Checking your answers…",
-  "Matching your level…",
-  "Picking this week’s mission…",
+  "Mapping months and weeks…",
+  "Setting up your roadmap…",
 ];
 
-type DetailStep = "name" | "stream" | "goal" | "hours" | "focus-topic";
+type DetailStep =
+  | "name"
+  | "stream"
+  | "goal"
+  | "focus-topic"
+  | "duration"
+  | "hours";
 type OnboardingStep = DetailStep | "skill-check" | "result";
 
 const DETAIL_STEPS: Array<{ id: DetailStep; label: string }> = [
   { id: "name", label: "Name" },
   { id: "stream", label: "Stream" },
   { id: "goal", label: "Goal" },
+  { id: "focus-topic", label: "Topics" },
+  { id: "duration", label: "Duration" },
   { id: "hours", label: "Hours" },
-  { id: "focus-topic", label: "Topic" },
 ];
 
 export function DiagnosticIntake({
@@ -79,7 +93,10 @@ export function DiagnosticIntake({
   const [step, setStep] = useState<OnboardingStep>("name");
   const [name, setName] = useState("");
   const [stream, setStream] = useState<StreamId>("ai-data");
-  const [focusTopic, setFocusTopic] = useState<string>("auto");
+  const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
+  const [includeProjects, setIncludeProjects] = useState(true);
+  const [includeHackathons, setIncludeHackathons] = useState(false);
+  const [durationMonths, setDurationMonths] = useState<CommitmentDuration>(3);
   const [goal, setGoal] = useState("");
   const [hoursPerWeek, setHoursPerWeek] = useState<number>(8);
   const [session, setSession] = useState<SkillCheckSession | null>(null);
@@ -122,10 +139,16 @@ export function DiagnosticIntake({
     setIsSubmitting(true);
 
     const results = toSkillCheckResults(session);
+    const focusSummary =
+      selectedTopics.length > 0 ? selectedTopics.join(", ") : "auto";
     const payload: DiagnoseRequest = {
       name: name.trim() || "Student Builder",
       stream,
-      focusTopic: focusTopic.trim() || "auto",
+      focusTopic: focusSummary,
+      topics: selectedTopics,
+      includeProjects,
+      includeHackathons,
+      durationMonths,
       goal: goal.trim() || `Grow in ${STREAM_META[stream].label}`,
       hoursPerWeek,
       level: results.levelReached,
@@ -142,13 +165,15 @@ export function DiagnosticIntake({
       });
       const data = await res.json();
       if (!res.ok || !data.profile || !data.sprint) {
-        setError(data.error || "Couldn't build your week. Try again.");
+        setError(data.error || "Couldn't build your roadmap. Try again.");
         return;
       }
       onComplete({
         profile: data.profile,
         sprint: data.sprint,
+        roadmap: data.roadmap,
         mode: data.mode ?? "fallback",
+        openRoadmapPopup: true,
       });
     } catch {
       setError("No internet. Check your connection and try again.");
@@ -166,7 +191,7 @@ export function DiagnosticIntake({
     } else if (detailIndex > 0) {
       setStep(DETAIL_STEPS[detailIndex - 1].id);
     } else if (step === "skill-check" || step === "result") {
-      setStep("focus-topic");
+      setStep("hours");
     }
   }
 
@@ -204,7 +229,7 @@ export function DiagnosticIntake({
             {PROGRESS_STEPS[loadingStepIdx]}
           </h1>
           <p className="text-[17px] text-text-secondary">
-            Getting your week ready.
+            Putting your months and Week 1 together.
           </p>
         </div>
       </div>
@@ -238,7 +263,7 @@ export function DiagnosticIntake({
   return (
     <div
       className={`max-w-[660px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6 ${
-        step === "focus-topic" ? "pb-28 sm:pb-28" : ""
+        step === "hours" ? "pb-28 sm:pb-28" : ""
       }`}
     >
       <div className="space-y-3">
@@ -413,6 +438,82 @@ export function DiagnosticIntake({
           </>
         )}
 
+        {step === "focus-topic" && (
+          <>
+            <div className="space-y-2">
+              <h1 className="text-[length:var(--text-h1)] font-bold text-text-primary leading-[1.12] tracking-[-0.02em]">
+                What do you want to learn?
+              </h1>
+              <p className="text-[17px] text-text-secondary">
+                Pick one or more topics, plus optional project and hackathon tracks.
+              </p>
+            </div>
+
+            <FocusTopicSelector
+              stream={stream}
+              selectedTopics={selectedTopics}
+              onTopicsChange={setSelectedTopics}
+              includeProjects={includeProjects}
+              onIncludeProjectsChange={setIncludeProjects}
+              includeHackathons={includeHackathons}
+              onIncludeHackathonsChange={setIncludeHackathons}
+              label="Topics to learn"
+              inputId="onboarding-focus-topic"
+              hideHeader
+            />
+          </>
+        )}
+
+        {step === "duration" && (
+          <>
+            <div className="space-y-1.5">
+              <h1 className="text-[length:var(--text-h1)] font-bold text-text-primary leading-[1.15] tracking-[-0.02em]">
+                How long do you want to commit?
+              </h1>
+              <p className="text-[17px] text-text-secondary">
+                Pick a timeframe. Projects and hackathons fit inside it.
+              </p>
+            </div>
+
+            <div className="space-y-6">
+              <div className="grid grid-cols-3 gap-3">
+                {DURATION_PRESETS.map((months) => {
+                  const selected = durationMonths === months;
+                  return (
+                    <button
+                      key={months}
+                      type="button"
+                      onClick={() => setDurationMonths(months)}
+                      className={`min-h-[56px] px-4 py-3 rounded-2xl text-[17px] font-bold tabular-nums transition-colors duration-[var(--duration-fast)] ${
+                        selected
+                          ? "bg-teal text-white"
+                          : "bg-slate-soft text-text-primary hover:bg-periwinkle-soft"
+                      }`}
+                    >
+                      {months} months
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="rounded-2xl bg-slate-soft p-5 space-y-3">
+                <DurationSlider
+                  value={durationMonths}
+                  onChange={setDurationMonths}
+                  label="Or fine-tune commitment"
+                  describedById="duration-total-caption"
+                />
+                <p
+                  id="duration-total-caption"
+                  className="text-sm font-semibold text-text-primary tabular-nums pt-1"
+                >
+                  {formatCommitmentSummary(durationMonths, hoursPerWeek)}
+                </p>
+              </div>
+            </div>
+          </>
+        )}
+
         {step === "hours" && (
           <>
             <div className="space-y-1.5">
@@ -445,40 +546,25 @@ export function DiagnosticIntake({
                 })}
               </div>
 
-              <div className="rounded-2xl bg-slate-soft p-5">
+              <div className="rounded-2xl bg-slate-soft p-5 space-y-3">
                 <WeeklyHoursSlider
                   value={hoursPerWeek}
                   onChange={setHoursPerWeek}
                   label="Or fine-tune weekly hours"
+                  describedById="hours-total-caption"
                 />
+                <p
+                  id="hours-total-caption"
+                  className="text-sm font-semibold text-text-primary tabular-nums pt-1"
+                >
+                  {formatCommitmentSummary(durationMonths, hoursPerWeek)}
+                </p>
               </div>
             </div>
           </>
         )}
 
-        {step === "focus-topic" && (
-          <>
-            <div className="space-y-2">
-              <h1 className="text-[length:var(--text-h1)] font-bold text-text-primary leading-[1.12] tracking-[-0.02em]">
-                What do you want to learn?
-              </h1>
-              <p className="text-[17px] text-text-secondary">
-                Pick a language or topic, or let Skillo choose for your stream.
-              </p>
-            </div>
-
-            <FocusTopicSelector
-              stream={stream}
-              value={focusTopic}
-              onChange={setFocusTopic}
-              label="Topics to learn"
-              inputId="onboarding-focus-topic"
-              hideHeader
-            />
-          </>
-        )}
-
-        {detailIndex >= 0 && step !== "focus-topic" && (
+        {detailIndex >= 0 && step !== "hours" && (
           <div className="pt-4 flex items-center justify-between gap-3">
             <button
               type="button"
@@ -626,8 +712,7 @@ export function DiagnosticIntake({
               </h1>
 
               <p className="text-[17px] text-text-secondary max-w-[44ch] mx-auto">
-                Your Week 1 plan is sized for your level and {hoursPerWeek}{" "}
-                hrs/week.
+                {formatCommitmentSummary(durationMonths, hoursPerWeek)}.
               </p>
             </div>
 
@@ -644,16 +729,23 @@ export function DiagnosticIntake({
             <button
               type="button"
               onClick={() => void submitOnboarding()}
+              aria-describedby="build-roadmap-caption"
               className="btn-primary-hover w-full min-h-[52px] px-6 py-3 rounded-2xl text-base font-semibold bg-teal text-white hover:bg-deep-green inline-flex items-center justify-center gap-2"
             >
-              <span>Build my week</span>
+              <span>Build your roadmap</span>
               <ArrowRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
+            <p
+              id="build-roadmap-caption"
+              className="text-xs font-medium text-text-muted text-center"
+            >
+              Creates your month-by-month map and Day 1 tasks.
+            </p>
           </>
         )}
       </div>
 
-      {step === "focus-topic" && (
+      {step === "hours" && (
         <div className="fixed bottom-0 inset-x-0 z-30 bg-bg-surface shadow-[0_-4px_18px_-6px_rgba(13,38,34,0.08)] px-4 sm:px-6 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]">
           <div className="max-w-[660px] mx-auto flex items-center justify-between gap-3">
             <button

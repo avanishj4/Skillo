@@ -13,9 +13,11 @@ import {
 } from "lucide-react";
 import { LEVEL_LABELS, STREAM_META } from "@data/questions";
 import { FocusTopicSelector } from "@/components/FocusTopicSelector";
+import { DurationSlider } from "@/components/ui/duration-slider";
 import { Indicator } from "@/components/ui/indicator";
 import { AppModal } from "@/components/ui/modal";
 import { WeeklyHoursSlider } from "@/components/ui/weekly-hours-slider";
+import { formatCommitmentSummary } from "@/lib/roadmap";
 import {
   createSkillCheckSession,
   IDK_OPTION_INDEX,
@@ -24,6 +26,7 @@ import {
   type SkillCheckSession,
 } from "@/lib/skill-check";
 import type {
+  CommitmentDuration,
   SkillCheckResults,
   SkillLevel,
   StreamId,
@@ -34,11 +37,17 @@ interface ProfileCardProps {
   profile: StudentProfile;
   isRefreshingPlan: boolean;
   needsPlanUpdate: boolean;
+  initialEditOpen?: boolean;
+  onConsumeInitialEdit?: () => void;
   onSaveProfile: (
     patch: {
       name: string;
       stream: StreamId;
       focusTopic?: string;
+      topics?: string[];
+      includeProjects?: boolean;
+      includeHackathons?: boolean;
+      durationMonths?: CommitmentDuration;
       goal: string;
       hoursPerWeek: number;
       level: SkillLevel;
@@ -68,6 +77,8 @@ export function ProfileCard({
   profile,
   isRefreshingPlan,
   needsPlanUpdate,
+  initialEditOpen = false,
+  onConsumeInitialEdit,
   onSaveProfile,
   onUpdatePlan,
   onDismissPlanBanner,
@@ -77,14 +88,33 @@ export function ProfileCard({
 
   const currentStream = inferStream(profile);
   const currentFocusTopic = profile.focusTopic?.trim() || "auto";
+  const currentTopics =
+    profile.topics && profile.topics.length > 0
+      ? profile.topics
+      : currentFocusTopic.toLowerCase() === "auto"
+        ? []
+        : currentFocusTopic
+            .split(",")
+            .map((t) => t.trim())
+            .filter(Boolean);
+  const currentIncludeProjects = profile.includeProjects ?? true;
+  const currentIncludeHackathons = profile.includeHackathons ?? false;
+  const currentDuration: CommitmentDuration = profile.durationMonths ?? 3;
   const currentLevel: SkillLevel = profile.level ?? 1;
   const currentHours = profile.hoursPerWeek ?? profile.weeklyHours;
   const currentGoal = profile.goal || profile.targetRole;
 
   const [draftName, setDraftName] = useState(profile.name);
   const [draftStream, setDraftStream] = useState<StreamId>(currentStream);
-  const [draftFocusTopic, setDraftFocusTopic] =
-    useState<string>(currentFocusTopic);
+  const [draftTopics, setDraftTopics] = useState<string[]>(currentTopics);
+  const [draftIncludeProjects, setDraftIncludeProjects] = useState<boolean>(
+    currentIncludeProjects
+  );
+  const [draftIncludeHackathons, setDraftIncludeHackathons] = useState<boolean>(
+    currentIncludeHackathons
+  );
+  const [draftDuration, setDraftDuration] =
+    useState<CommitmentDuration>(currentDuration);
   const [draftHours, setDraftHours] = useState<number>(currentHours);
   const [draftGoal, setDraftGoal] = useState(currentGoal);
   const [draftLevel, setDraftLevel] = useState<SkillLevel>(currentLevel);
@@ -103,10 +133,29 @@ export function ProfileCard({
   const nameInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    if (initialEditOpen) {
+      setEditOpen(true);
+      onConsumeInitialEdit?.();
+    }
+  }, [initialEditOpen, onConsumeInitialEdit]);
+
+  useEffect(() => {
     if (editOpen) {
       setDraftName(profile.name);
       setDraftStream(inferStream(profile));
-      setDraftFocusTopic(profile.focusTopic?.trim() || "auto");
+      const topicsFromProfile =
+        profile.topics && profile.topics.length > 0
+          ? profile.topics
+          : profile.focusTopic && profile.focusTopic.toLowerCase() !== "auto"
+            ? profile.focusTopic
+                .split(",")
+                .map((t) => t.trim())
+                .filter(Boolean)
+            : [];
+      setDraftTopics(topicsFromProfile);
+      setDraftIncludeProjects(profile.includeProjects ?? true);
+      setDraftIncludeHackathons(profile.includeHackathons ?? false);
+      setDraftDuration(profile.durationMonths ?? 3);
       setDraftHours(profile.hoursPerWeek ?? profile.weeklyHours);
       setDraftGoal(profile.goal || profile.targetRole);
       setDraftLevel(profile.level ?? 1);
@@ -150,10 +199,17 @@ export function ProfileCard({
 
     const trimmedGoal =
       draftGoal.trim() || `Grow in ${STREAM_META[draftStream].label}`;
-    const nextFocusTopic = draftFocusTopic.trim() || "auto";
+    const nextFocusTopic =
+      draftTopics.length > 0 ? draftTopics.join(", ") : "auto";
+    const topicsChanged =
+      draftTopics.join("|").toLowerCase() !==
+      currentTopics.join("|").toLowerCase();
     const planRelevantChanged =
       draftStream !== currentStream ||
-      nextFocusTopic.toLowerCase() !== currentFocusTopic.toLowerCase() ||
+      topicsChanged ||
+      draftIncludeProjects !== currentIncludeProjects ||
+      draftIncludeHackathons !== currentIncludeHackathons ||
+      draftDuration !== currentDuration ||
       trimmedGoal !== currentGoal ||
       draftHours !== currentHours ||
       draftLevel !== currentLevel;
@@ -163,6 +219,10 @@ export function ProfileCard({
         name: trimmedName,
         stream: draftStream,
         focusTopic: nextFocusTopic,
+        topics: draftTopics,
+        includeProjects: draftIncludeProjects,
+        includeHackathons: draftIncludeHackathons,
+        durationMonths: draftDuration,
         goal: trimmedGoal,
         hoursPerWeek: draftHours,
         level: draftLevel,
@@ -215,7 +275,8 @@ export function ProfileCard({
                   {profile.name}
                 </h2>
                 <p className="text-xs sm:text-sm font-medium text-text-muted tabular-nums">
-                  {STREAM_META[currentStream].label} · {currentHours} hrs/week
+                  {STREAM_META[currentStream].label} · {currentDuration}m ·{" "}
+                  {currentHours} hrs/week
                 </p>
               </div>
             </div>
@@ -475,10 +536,29 @@ export function ProfileCard({
                 <div className="pt-1">
                   <FocusTopicSelector
                     stream={draftStream}
-                    value={draftFocusTopic}
-                    onChange={setDraftFocusTopic}
+                    selectedTopics={draftTopics}
+                    onTopicsChange={setDraftTopics}
+                    includeProjects={draftIncludeProjects}
+                    onIncludeProjectsChange={setDraftIncludeProjects}
+                    includeHackathons={draftIncludeHackathons}
+                    onIncludeHackathonsChange={setDraftIncludeHackathons}
                     inputId="profile-focus-topic"
                   />
+                </div>
+
+                <div className="rounded-2xl bg-slate-soft p-4 space-y-3">
+                  <DurationSlider
+                    value={draftDuration}
+                    onChange={setDraftDuration}
+                    label="Commitment duration"
+                    describedById="profile-commitment-caption"
+                  />
+                  <p
+                    id="profile-commitment-caption"
+                    className="text-xs font-semibold text-text-primary tabular-nums"
+                  >
+                    {formatCommitmentSummary(draftDuration, draftHours)}
+                  </p>
                 </div>
 
                 <div className="rounded-2xl bg-slate-soft p-4">
@@ -486,6 +566,7 @@ export function ProfileCard({
                     value={draftHours}
                     onChange={setDraftHours}
                     label="Weekly hours"
+                    describedById="profile-commitment-caption"
                   />
                 </div>
 

@@ -6,13 +6,12 @@ test.describe("Skillo main user flows & accessibility", () => {
     page,
   }) => {
     await page.goto("/");
-    const landingAxe = await new AxeBuilder({ page }).analyze();
-    expect(landingAxe.violations).toEqual([]);
-
-    // Landing page has primary CTA and How it works
     await expect(
       page.getByRole("button", { name: /Build my weekly plan/i })
     ).toBeVisible();
+    await page.waitForTimeout(450);
+    const landingAxe = await new AxeBuilder({ page }).analyze();
+    expect(landingAxe.violations).toEqual([]);
 
     // Launch sample plan
     await page.getByRole("button", { name: /Try a sample plan/i }).click();

@@ -1,8 +1,8 @@
-# Skillo (CareerOS) — v3.1 Product & Design Specification
+# Skillo (CareerOS) — v4 Product & Design Specification
 
-**Product:** Skillo (Weekly AI Career Companion)  
+**Product:** Skillo (AI Career & Learning Roadmap Companion)  
 **Stack:** Next.js 15 (App Router, TypeScript), Tailwind CSS v4, shadcn structure (`components.json` -> `src/components/ui`), `motion`, `lucide-react` (sparingly), `@google/genai` (server route handlers only), Vitest  
-**Persistence:** Client-side `localStorage` (`CompassState`) + curated static datasets (`data/hackathons-cache.json`, `data/internships-cache.json`)
+**Persistence:** Client-side `localStorage` (`CompassState`, `Roadmap`, `PortfolioMetadata`) + `IndexedDB` (`skillo_portfolio_files_v1` for attached PDF/DOCX/PNG blobs) + curated static datasets (`data/hackathons-cache.json`, `data/internships-cache.json`)
 
 ---
 
@@ -148,7 +148,7 @@ Four top-level routes sharing `localStorage` state (`CompassState`), rendered wi
 
 ---
 
-## 5. Phased Delivery Plan
+## 5. Phased Delivery Plan (v3.1 Foundation)
 
 1. **Phase 1:** Tokens, coolors theme, `components.json`, shared `Badge` & `Indicator`, remove outlines/translucent tints, multi-route shell (`/`, `/progress`, `/opportunities`, `/ai-help`).
 2. **Phase 2:** Landing page redesign with 2–3 calm 60fps looping elements (`prefers-reduced-motion`).
@@ -159,9 +159,83 @@ Four top-level routes sharing `localStorage` state (`CompassState`), rendered wi
 7. **Phase 7:** AI Help page (`/ai-help` + `/api/ai-help` streaming route, preset chips -> Detail Window, smart scroll).
 8. **Phase 8:** Final pass — animation consistency, WCAG AA contrast audit, keyboard & reduced-motion audit, desktop & mobile visual verification, `docs/SPEC.md` final sync.
 
-## 6. Definition of Done
+---
 
-- Consistent flat-surface token aesthetic across every route; zero outlines or translucent tint boxes on cards/chips/badges.
-- Zero console errors and zero layout shifts in animations.
-- Unit tests passing for streak edge cases, progress calculations, and existing suites (`npm test`, `npm run typecheck`, `npm run build`).
-- Desktop (`1440px`) and mobile (`390px`) verified in a real browser after every phase.
+## 6. v4 Architecture & Final Design Decisions
+
+### 6.1 Onboarding: Multi-Select Goals, Tracks & Commitment Duration
+- **Step sequence:** `Name -> Stream -> Goal -> Topics (multi-select + Projects/Hackathons tracks) -> Duration (months) -> Weekly hours -> Skill check -> Result ("Build your roadmap")`.
+- **Topics step (`FocusTopicSelector`):**
+  - Supports multi-select chips (one or more topics, e.g., `DSA` + `C++`, plus `Projects` and `Hackathons` as optional tracks inside the total time budget).
+  - Students can remove any selected chip and add custom topics (normalized, deduplicated, accessible chip removal buttons).
+  - Backwards-compatible `focusTopic` string remains synced (`topics.join(", ")`) for legacy selectors/prompts.
+- **Duration step (`DurationSlider`, reusing the `WeeklyHoursSlider` pill slider pattern):**
+  - Stops at `1, 3, 6, 9, 12` months with quick presets (`3`, `6`, `12` months).
+  - Live one-line summary caption under the slider (e.g., `"6 months, 8 hrs/week, about 190 hours in total"`), using `4 weeks/month` and nearest-5 rounding (`Math.round((months * 4 * weeklyHours) / 5) * 5`).
+  - Helper captions (`<= 12 words`) under key controls linked via `aria-describedby`.
+- **"Build your roadmap" completion:** Replaces `"Build my week"`, shows a brief generation state, persists the generated `Roadmap`, transitions to Home (`/`), and opens the **Roadmap popup** automatically on first arrival.
+
+### 6.2 Plan Engine: Top-Down `Roadmap -> Months -> Weeks -> Days -> Tasks`
+- **Data Model (`src/lib/types.ts`, `src/lib/roadmap.ts`):**
+  - `Roadmap`: `id`, `topics: string[]`, `includeProjects: boolean`, `includeHackathons: boolean`, `durationMonths: 1 | 3 | 6 | 9 | 12`, `weeklyHours: number`, `totalHoursEstimate: number`, `level: SkillLevel`, `currentMonthIndex`, `currentWeekIndex`, `currentDayIndex`, `adaptationSignals: { lighterReasons: Array<{ reason: LighterReason; detail?: string; date: string }>; tooHardCountInWeek: number }`, `months: RoadmapMonth[]`, `completed: boolean`.
+  - `RoadmapMonth`: `id`, `monthNumber`, `title`, `theme`, `goal`, `weeks: RoadmapWeek[]`.
+  - `RoadmapWeek`: `id`, `weekNumber` (global `1..N`), `weekInMonth` (`1..4`), `goal`, `milestone`, `focusTopic`, `difficultyAdjustment?: "normal" | "easier"`, `daysGenerated: boolean`, `days: RoadmapDay[]` (5 study days per week, `Day 1..Day 5`, sized to `weeklyHours / 5`).
+  - `RoadmapDay`: `id`, `dayNumber` (`1..5`), `theme`, `tasks: RoadmapTask[]`.
+  - `RoadmapTask`: `id`, `text`, `section: "skill" | "project" | "hackathon"`, `estMinutes: number`, `done: boolean`, `difficulty: "easy" | "medium" | "hard"`, `optional: boolean`, `easierVariant?: { text: string; estMinutes: number }`.
+- **Lazy Day Generation:**
+  - Onboarding generates all Months (`1..durationMonths`) and Weeks (`4` per month, interleaving selected topics and placing project/hackathon weeks where they fit) plus Week 1's `days[]`.
+  - Future weeks keep `daysGenerated: false` (`days: []`) until the week begins or is opened in the Roadmap popup; lazy generation runs deterministically in `<20ms` (with optional Gemini enrichment) so the UI never blocks and shows a lightweight skeleton if async enrichment is pending.
+- **Non-Destructive Migration & Edit Path:**
+  - Existing `localStorage` sprints (and Aarav's sample plan) auto-migrate non-destructively into a `Roadmap` wrapper preserving completed items, logs, streaks, and opportunities.
+  - Editing topics, duration, or weekly hours (from Profile/Roadmap settings) preserves all completed months, weeks, and days, and regenerates only remaining incomplete weeks from the active position forward.
+- **Sync with Active `WeeklySprint`:**
+  - The active `RoadmapWeek` + `RoadmapDay` projects into `sprint` so `Ask Skillo`, `Show your work` verification, `My Progress`, and `Streak` share one source of truth.
+
+### 6.3 Home: Today's Tasks & "Start Day N+1"
+- **Decoupled Plan Day vs. Calendar Streak:**
+  - Home's `Today's tasks` card displays the tasks of `roadmap.currentDay` (e.g. `Day 1 of 5`), while completing all tasks of the active day still credits the student's local calendar date (`YYYY-MM-DD`) in `completedDates` so streaks stay accurate.
+  - `"Move to tomorrow"` moves an unfinished task from `currentDay` into `Day N+1` (or the next week's Day 1, lazy-generating it if needed) with the 4s Undo toast.
+- **Day Completion & Transition:**
+  - When all tasks for the active day are done, `Today's tasks` (and the right-hand `Next action` panel + `DeckDetailModal`) transitions to a calm completed state with a primary button `"Start Day 2"` (dynamically `Day N+1`).
+  - Clicking `"Start Day N+1"` animates old tasks out and new day tasks in (`transform` + `opacity` only, `aria-live="polite"` announcement), updates progress indicators, and handles boundary transitions seamlessly:
+    - End of week (`Day 5 -> Week W+1 Day 1`), showing a lightweight skeleton only if async generation is loading.
+    - End of month (`Week 4 -> Month M+1 Week 1`).
+    - End of final week: calm `"Roadmap complete"` celebration state (never an empty card) with actions to review Portfolio or start a new goal.
+
+### 6.4 Roadmap Popup (`src/components/RoadmapModal.tsx`)
+- **Trigger & Shell:** Lazy-loaded via `next/dynamic`; opened automatically after `"Build your roadmap"`, and reachable anytime via a `"Roadmap"` button on Home and in My Progress.
+- **Responsive Modal/Sheet:** Extends `AppModal` (`size="xl"`, `fullScreenMobile`) — centered modal on desktop, full-screen sheet on mobile, with focus trap, Escape/close dismissal, and focus restoration to the opening trigger.
+- **Zigzag Pinned-Card Visual Design (Skillo Light Palette):**
+  - Months render as numbered tilted cards (`01`, `02`, `03`...) with a top pin dot/clasp, alternating left and right down the modal, connected by thin dashed SVG connector lines (`--color-slate`).
+  - States: **completed** (`bg-deep-green-soft`), **current** (`bg-periwinkle` with subtle indicator/pulse respectful of `prefers-reduced-motion`), **upcoming** (`bg-slate-soft`). Auto-scrolls current month/week into view on open.
+  - Entrance staggers cards/pins/connectors (`30–60ms` steps, `transform` + `opacity` only).
+  - Clicking a Month expands it smoothly in place to show its Weeks (`Week 1..4`) with one-line goals; clicking a Week reveals its milestone and daily-task themes (full interactive tasks stay on Home).
+  - Includes a compact `"Edit roadmap"` action linking directly to the topic/duration/hours editor.
+
+### 6.5 "Make It Lighter": Two Options & Plan Adaptation
+- **Chooser Modal (`AppModal`):**
+  - **Option A — Automatic:** Preserves existing v3.1 deterministic reduction (keeps 1 streak-critical task, shortens durations, moves others to the next day).
+  - **Option B — Let me choose:** Compact two-part selector:
+    1. **Reason (single-select):** `Short on time today` / `Feeling tired` / `Task is too hard` / `Exams or deadlines` / `Other` (optional short input).
+    2. **What to change (multi-select):** `Reduce number of tasks` / `Shorten task durations` / `Swap hard tasks for easier ones` / `Move some tasks to tomorrow` / `Skip optional tasks only`.
+  - **Live Preview Line:** Updates instantaneously (e.g., `"5 tasks, 140 min to 3 tasks, 75 min"`) before confirming.
+  - Both options end in the same 4s Undo `ToastBanner`.
+  - **Adaptation:** Chosen reasons persist in `roadmap.adaptationSignals`. Receiving `2+` `"Task is too hard"` selections in a week automatically lowers the next generated week's task difficulty and adds a calm note.
+
+### 6.6 Portfolio (`My Progress -> Portfolio` Tab & Opportunities Picker)
+- **Navigation Fit:** `My Progress` (`/progress`) adds an `"Overview | Portfolio"` segmented tab bar (matching `Opportunities`), keeping `TopBar` and `BottomNav` at 4 top-level routes. Lazy-loaded via `next/dynamic`.
+- **Two Portfolio Tabs:** `Projects` and `Hackathons`.
+- **Card Fields (Progressive Disclosure):**
+  - Default form shows `<= 3` primary fields (`Title`, `One-line summary`, `Status` or `Name`, `Date`, `Role/result`); remaining fields (`GitHub repo link`, `Tech tags`, `Date` / `Project built`, and `Attached documents`) sit cleanly under a `"More details"` toggle.
+  - Validates GitHub URLs (`https://github.com/<owner>/<repo>`), restricts attachments to `PDF`, `DOCX`, `PNG` (`<= 2 MB` per file), and shows inline friendly errors (`role="alert"`).
+  - Binary files persist in `IndexedDB` (`skillo_portfolio_files_v1`), metadata in `localStorage` (`skillo_portfolio_v1`), with one-click download/preview and clean deletion.
+- **Auto-Add from Home:** When a project recommended on Home is verified/completed, Skillo offers a one-tap `"Add to portfolio"` banner/action with title and summary prefilled (only asking for repo link/files).
+- **Use from Portfolio in Opportunities:** Inside Opportunity detail modals (hackathon or internship), a `"Use from portfolio"` picker lets students select a project/hackathon entry and copy the repo link or download attached files in one tap.
+
+---
+
+## 7. Definition of Done
+
+- Consistent flat-surface token aesthetic across every route; zero outlines or translucent tint boxes on cards/chips/badges; zero emojis or decorative icons.
+- Full keyboard accessibility (`Tab`, arrow keys on sliders/tabs, focus trap + restoration in modals), `aria-describedby` helper captions, `aria-live="polite"` announcements, `prefers-reduced-motion` support, and WCAG AA contrast (`>= 4.5:1`).
+- Type-check (`npm run typecheck`), lint (`npm run lint`), unit tests (`npm test`), and production build (`npm run build`) all passing, plus end-to-end verification of the full v4 flow.

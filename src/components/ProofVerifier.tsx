@@ -24,6 +24,11 @@ interface ProofVerifierProps {
   milestoneType: "skill" | "project";
   onClose: () => void;
   onResult: (log: VerificationLog) => void;
+  onAddProjectToPortfolio?: (prefill: {
+    title: string;
+    summary: string;
+    sourceWeekNumber?: number;
+  }) => void;
 }
 
 const VERIFY_STEPS = ["Checking your link…", "Reviewing your work…"];
@@ -34,6 +39,7 @@ export function ProofVerifier({
   milestoneType,
   onClose,
   onResult,
+  onAddProjectToPortfolio,
 }: ProofVerifierProps) {
   const [proofType, setProofType] = useState<"github" | "text">("github");
   const [githubInput, setGithubInput] = useState("");
@@ -140,13 +146,31 @@ export function ProofVerifier({
 
   const footer =
     latestFeedback?.verdict === "VERIFIED" ? (
-      <button
-        type="button"
-        onClick={onClose}
-        className="w-full min-h-[48px] px-6 py-2.5 rounded-xl text-base font-semibold bg-deep-green text-white hover:opacity-95"
-      >
-        Done
-      </button>
+      <>
+        {milestoneType === "project" && onAddProjectToPortfolio && (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onAddProjectToPortfolio({
+                title: sprint.projectMilestone.title,
+                summary: sprint.projectMilestone.deliverable,
+                sourceWeekNumber: sprint.weekNumber,
+              });
+            }}
+            className="min-h-[48px] px-5 py-2.5 rounded-xl text-sm font-semibold bg-periwinkle-soft text-text-primary hover:bg-periwinkle"
+          >
+            Add to portfolio
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          className="flex-1 min-h-[48px] px-6 py-2.5 rounded-xl text-base font-semibold bg-deep-green text-white hover:opacity-95"
+        >
+          Done
+        </button>
+      </>
     ) : (
       <button
         type="submit"

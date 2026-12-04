@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { diagnoseAndPlan } from "@/lib/gemini";
 import { fetchGitHubProfileSummary } from "@/lib/github";
+import { buildRoadmapOutline, projectActiveSprint } from "@/lib/roadmap";
 import { scoreProbeAnswers } from "@/data/probe-bank";
 import type {
   AcademicMode,
+  CommitmentDuration,
   DiagnoseRequest,
   SkillLevel,
   StreamId,
@@ -118,10 +120,37 @@ export async function POST(req: NextRequest) {
       ? body.focusTopic.trim()
       : undefined;
 
+  const validDurations: CommitmentDuration[] = [1, 3, 6, 9, 12];
+  const durationMonths: CommitmentDuration = validDurations.includes(
+    body.durationMonths as CommitmentDuration
+  )
+    ? (body.durationMonths as CommitmentDuration)
+    : 3;
+
+  const rawTopics = Array.isArray(body.topics)
+    ? body.topics
+        .filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+        .map((t) => t.trim())
+    : [];
+  const topics =
+    rawTopics.length > 0
+      ? rawTopics
+      : focusTopic && focusTopic.toLowerCase() !== "auto"
+        ? focusTopic
+            .split(",")
+            .map((t) => t.trim())
+            .filter(Boolean)
+        : [targetRole];
+
+  const includeProjects =
+    typeof body.includeProjects === "boolean" ? body.includeProjects : true;
+  const includeHackathons =
+    typeof body.includeHackathons === "boolean" ? body.includeHackathons : true;
+
   const result = await diagnoseAndPlan({
     name: typeof body.name === "string" ? body.name : undefined,
     stream,
-    focusTopic,
+    focusTopic: focusTopic ?? topics.join(", "),
     goal: typeof body.goal === "string" ? body.goal.trim() : undefined,
     hoursPerWeek: weeklyHours,
     level,
@@ -140,5 +169,39 @@ export async function POST(req: NextRequest) {
     githubSummary,
   });
 
-  return NextResponse.json(result, { status: 200 });
+  const enrichedProfile = {
+    ...result.profile,
+    topics,
+    includeProjects,
+    includeHackathons,
+    durationMonths,
+    focusTopic: topics.join(", "),
+  };
+
+  const roadmap = buildRoadmapOutline({
+    topics,
+    includeProjects,
+    includeHackathons,
+    durationMonths,
+    weeklyHours,
+    level: enrichedProfile.level ?? level ?? 1,
+    goal: enrichedProfile.goal,
+    stream,
+  });
+
+  const activeSprint = projectActiveSprint(
+    roadmap,
+    result.sprint,
+    enrichedProfile
+  );
+
+  return NextResponse.json(
+    {
+      ...result,
+      profile: enrichedProfile,
+      sprint: activeSprint,
+      roadmap,
+    },
+    { status: 200 }
+  );
 }

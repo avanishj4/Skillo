@@ -38,6 +38,7 @@ interface WeeklyHoursSliderProps {
   min?: number;
   max?: number;
   label?: string;
+  describedById?: string;
   className?: string;
 }
 
@@ -54,6 +55,7 @@ export function WeeklyHoursSlider({
   min = HOURS_SLIDER_MIN,
   max = HOURS_SLIDER_MAX,
   label = "Weekly hours",
+  describedById,
   className,
 }: WeeklyHoursSliderProps) {
   const labelId = useId();
@@ -199,6 +201,7 @@ export function WeeklyHoursSlider({
           role="slider"
           tabIndex={0}
           aria-labelledby={labelId}
+          aria-describedby={describedById}
           aria-valuemin={min}
           aria-valuemax={max}
           aria-valuenow={clampedValue}

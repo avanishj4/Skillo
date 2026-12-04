@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { AnimatePresence } from "motion/react";
 import { useCompass } from "@/components/CompassProvider";
 import { LandingView } from "@/components/LandingView";
@@ -24,6 +25,11 @@ const ProofVerifier = dynamic(
   { ssr: false }
 );
 
+const RoadmapModal = dynamic(
+  () => import("@/components/RoadmapModal").then((m) => m.RoadmapModal),
+  { ssr: false }
+);
+
 export function WorkspaceShell({
   children,
 }: {
@@ -32,12 +38,18 @@ export function WorkspaceShell({
     sprint: NonNullable<ReturnType<typeof useCompass>["sprint"]>;
   }) => ReactNode;
 }) {
+  const router = useRouter();
   const {
     hydrated,
     showDiagnostic,
     setShowDiagnostic,
     profile,
     sprint,
+    roadmap,
+    roadmapOpen,
+    setRoadmapOpen,
+    setPendingPortfolioPrefill,
+    handleOpenRoadmapWeek,
     verifyTarget,
     setVerifyTarget,
     handleLoadSampleScenario,
@@ -100,6 +112,24 @@ export function WorkspaceShell({
             milestoneType={verifyTarget}
             onClose={() => setVerifyTarget(null)}
             onResult={handleVerifyResult}
+            onAddProjectToPortfolio={(prefill) => {
+              setPendingPortfolioPrefill(prefill);
+              router.push("/progress?tab=portfolio&addProject=1");
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {roadmapOpen && roadmap && (
+          <RoadmapModal
+            roadmap={roadmap}
+            onClose={() => setRoadmapOpen(false)}
+            onOpenWeek={handleOpenRoadmapWeek}
+            onEditRoadmap={() => {
+              setRoadmapOpen(false);
+              router.push("/progress?editRoadmap=1");
+            }}
           />
         )}
       </AnimatePresence>

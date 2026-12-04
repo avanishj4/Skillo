@@ -9,6 +9,8 @@ import {
   Bookmark,
   Check,
   Clock,
+  Copy,
+  Download,
   ExternalLink,
   ImagePlus,
   Loader2,
@@ -18,6 +20,7 @@ import {
 } from "lucide-react";
 import hackathonsCache from "@data/hackathons-cache.json";
 import internshipsCache from "@data/internships-cache.json";
+import { downloadPortfolioAttachment } from "@/components/PortfolioView";
 import { Badge } from "@/components/ui/badge";
 import { Indicator } from "@/components/ui/indicator";
 import { AppModal } from "@/components/ui/modal";
@@ -80,6 +83,7 @@ export function OpportunitiesView({
 }: OpportunitiesViewProps) {
   const router = useRouter();
   const {
+    portfolio,
     savedOpportunities,
     customOpportunities,
     setOpportunityStatus,
@@ -87,6 +91,7 @@ export function OpportunitiesView({
     addCustomOpportunity,
     handlePinOpportunity,
     applySprintModification,
+    showToast,
   } = useCompass();
 
   const [section, setSection] = useState<OpportunityType>("hackathon");
@@ -94,6 +99,7 @@ export function OpportunitiesView({
   const [selectedOpp, setSelectedOpp] = useState<MatchedOpportunity | null>(
     null
   );
+  const [pickedPortfolioId, setPickedPortfolioId] = useState<string>("");
   const [pitchOpp, setPitchOpp] = useState<MatchedOpportunity | null>(null);
   const [pendingPreview, setPendingPreview] =
     useState<SprintPlanPreview | null>(null);
@@ -236,6 +242,35 @@ export function OpportunitiesView({
     : undefined;
   const selectedIsPinned =
     selectedOpp?.id === sprint.matchedOpportunity.id;
+
+  const portfolioChoices = useMemo(() => {
+    const projectItems = portfolio.projects.map((p) => ({
+      id: `proj:${p.id}`,
+      label: `Project: ${p.title}`,
+      repoUrl: p.repoUrl,
+      attachments: p.attachments,
+    }));
+    const hackItems = portfolio.hackathons.map((h) => ({
+      id: `hack:${h.id}`,
+      label: `Hackathon: ${h.name}`,
+      repoUrl: h.repoUrl,
+      attachments: h.attachments,
+    }));
+    return [...projectItems, ...hackItems];
+  }, [portfolio.hackathons, portfolio.projects]);
+
+  const activePortfolioChoice = portfolioChoices.find(
+    (c) => c.id === pickedPortfolioId
+  ) ?? portfolioChoices[0];
+
+  async function handleCopyRepoLink(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast("Copied GitHub link");
+    } catch {
+      showToast("Could not copy link");
+    }
+  }
 
   return (
     <div className="space-y-8">
@@ -634,6 +669,81 @@ export function OpportunitiesView({
                 </div>
               </section>
             )}
+
+            {/* Use from portfolio picker */}
+            <section className="rounded-2xl bg-periwinkle-soft p-4 space-y-3">
+              <div className="space-y-0.5">
+                <h3 className="text-sm font-bold text-text-primary">
+                  Use from portfolio
+                </h3>
+                <p className="text-xs font-medium text-text-muted">
+                  Copy a repo link or download saved documents for your application.
+                </p>
+              </div>
+
+              {portfolioChoices.length === 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm text-text-secondary">
+                    No saved projects or hackathons yet.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedOpp(null);
+                      router.push("/progress?tab=portfolio");
+                    }}
+                    className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-bg-surface text-sm font-semibold text-text-primary hover:bg-periwinkle"
+                  >
+                    Add to portfolio
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <label className="block">
+                    <span className="sr-only">Choose portfolio item</span>
+                    <select
+                      value={activePortfolioChoice?.id ?? ""}
+                      onChange={(e) => setPickedPortfolioId(e.target.value)}
+                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-bg-surface text-sm font-semibold text-text-primary"
+                    >
+                      {portfolioChoices.map((choice) => (
+                        <option key={choice.id} value={choice.id}>
+                          {choice.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  {activePortfolioChoice && (
+                    <div className="flex flex-wrap gap-2">
+                      {activePortfolioChoice.repoUrl && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleCopyRepoLink(activePortfolioChoice.repoUrl!)
+                          }
+                          className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-bg-surface text-sm font-semibold text-text-primary hover:bg-teal hover:text-white inline-flex items-center gap-1.5"
+                        >
+                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Copy repo link</span>
+                        </button>
+                      )}
+                      {activePortfolioChoice.attachments.map((att) => (
+                        <button
+                          key={att.id}
+                          type="button"
+                          onClick={() => void downloadPortfolioAttachment(att)}
+                          className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-bg-surface text-sm font-semibold text-text-primary hover:bg-teal hover:text-white inline-flex items-center gap-1.5"
+                        >
+                          <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{att.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
           </AppModal>
         )}
       </AnimatePresence>

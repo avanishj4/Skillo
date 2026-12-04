@@ -12,6 +12,28 @@ export type StreamId =
 
 export type SkillLevel = 1 | 2 | 3;
 
+/** Supported multi-month commitment lengths on the onboarding and settings duration slider. */
+export type CommitmentDuration = 1 | 3 | 6 | 9 | 12;
+
+/** Task difficulty tier used by "Make it lighter" swapping and week-level adaptation. */
+export type TaskDifficulty = "easy" | "medium" | "hard";
+
+/** Reasons a student can pick when requesting a lighter day, stored to adapt future weeks. */
+export type LighterReasonId =
+  | "short_on_time"
+  | "tired"
+  | "too_hard"
+  | "exams"
+  | "other";
+
+/** Concrete adjustments a student can combine in "Make it lighter" Option B. */
+export type LighterChangeId =
+  | "reduce_count"
+  | "shorten_durations"
+  | "swap_hard_for_easier"
+  | "move_to_tomorrow"
+  | "skip_optional";
+
 export interface SkillCheckAnswer {
   questionId: string;
   level: SkillLevel;
@@ -64,6 +86,14 @@ export interface StudentProfile {
   name: string;
   stream?: StreamId;
   focusTopic?: string;
+  /** Multi-select topics chosen during v4 onboarding or roadmap editing. */
+  topics?: string[];
+  /** Whether hands-on build projects are interleaved inside the commitment budget. */
+  includeProjects?: boolean;
+  /** Whether hackathon prep is interleaved inside the commitment budget. */
+  includeHackathons?: boolean;
+  /** Total roadmap commitment duration in months (1, 3, 6, 9, or 12). */
+  durationMonths?: CommitmentDuration;
   goal?: string;
   hoursPerWeek?: number;
   level?: SkillLevel;
@@ -237,6 +267,10 @@ export interface DiagnoseRequest {
   name?: string;
   stream?: StreamId;
   focusTopic?: string;
+  topics?: string[];
+  includeProjects?: boolean;
+  includeHackathons?: boolean;
+  durationMonths?: CommitmentDuration;
   goal?: string;
   hoursPerWeek?: number;
   level?: SkillLevel;
@@ -246,6 +280,126 @@ export interface DiagnoseRequest {
   academicMode?: AcademicMode;
   probeAnswers?: Record<string, number>;
   githubUsername?: string;
+}
+
+/** Single actionable task inside a RoadmapDay, carrying difficulty and optional metadata for "Make it lighter". */
+export interface RoadmapTask {
+  id: string;
+  text: string;
+  section: "skill" | "project" | "hackathon";
+  estMinutes: number;
+  done: boolean;
+  difficulty: TaskDifficulty;
+  optional: boolean;
+  /** Pre-computed simpler fallback used when swapping hard tasks for easier ones. */
+  easierVariant?: {
+    text: string;
+    estMinutes: number;
+  };
+}
+
+/** Single study day inside a RoadmapWeek (5 study days per week). */
+export interface RoadmapDay {
+  id: string;
+  dayNumber: number;
+  theme: string;
+  tasks: RoadmapTask[];
+}
+
+/** Weekly milestone inside a RoadmapMonth; days are lazily generated when the week begins or opens. */
+export interface RoadmapWeek {
+  id: string;
+  weekNumber: number;
+  weekInMonth: number;
+  goal: string;
+  milestone: string;
+  focusTopic: string;
+  difficultyAdjustment?: "normal" | "easier";
+  daysGenerated: boolean;
+  days: RoadmapDay[];
+}
+
+/** Monthly phase grouping 4 weeks under a shared learning theme and goal. */
+export interface RoadmapMonth {
+  id: string;
+  monthNumber: number;
+  title: string;
+  theme: string;
+  goal: string;
+  weeks: RoadmapWeek[];
+}
+
+/** Persisted adaptation history so repeated "too hard" selections soften upcoming weeks. */
+export interface RoadmapAdaptationSignals {
+  lighterReasons: Array<{
+    reason: LighterReasonId;
+    detail?: string;
+    date: string;
+  }>;
+  tooHardCountInWeek: number;
+}
+
+/** Top-down persisted v4 Roadmap: Roadmap -> Months -> Weeks -> Days -> Tasks. */
+export interface Roadmap {
+  id: string;
+  topics: string[];
+  includeProjects: boolean;
+  includeHackathons: boolean;
+  durationMonths: CommitmentDuration;
+  weeklyHours: number;
+  totalHoursEstimate: number;
+  level: SkillLevel;
+  currentMonthIndex: number;
+  currentWeekIndex: number;
+  currentDayIndex: number;
+  adaptationSignals: RoadmapAdaptationSignals;
+  completed: boolean;
+  months: RoadmapMonth[];
+}
+
+/** Metadata for a Portfolio file attachment; binary bytes live in IndexedDB under `id`. */
+export interface PortfolioAttachmentMeta {
+  id: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  addedAt: string;
+}
+
+/** Lifecycle status for a student's portfolio project card. */
+export type PortfolioProjectStatus = "in_progress" | "completed" | "shipped";
+
+/** Portfolio project entry created manually or auto-prefilled from Home project verification. */
+export interface PortfolioProjectItem {
+  id: string;
+  title: string;
+  summary: string;
+  status: PortfolioProjectStatus;
+  repoUrl?: string;
+  tags: string[];
+  date: string;
+  attachments: PortfolioAttachmentMeta[];
+  sourceWeekNumber?: number;
+  createdAt: string;
+}
+
+/** Portfolio hackathon entry tracking participation, outcome, built project, and proof files. */
+export interface PortfolioHackathonItem {
+  id: string;
+  name: string;
+  date: string;
+  roleOrResult: string;
+  projectBuilt?: string;
+  repoUrl?: string;
+  attachments: PortfolioAttachmentMeta[];
+  createdAt: string;
+}
+
+/** Versioned Portfolio container stored in localStorage alongside IndexedDB attachment blobs. */
+export interface PortfolioStore {
+  version: 1;
+  projects: PortfolioProjectItem[];
+  hackathons: PortfolioHackathonItem[];
 }
 
 export interface ReplanRequest {

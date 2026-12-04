@@ -676,8 +676,13 @@
     transform: none;
   }
 
-  .logo-flip-face {
+  .logo-flip-face,
+  .roadmap-pin-pulse {
     transition: opacity 150ms linear;
+  }
+
+  .roadmap-pin-pulse {
+    animation: none;
   }
 
   .logo-flip-card[data-flipped="true"] .logo-flip-front {
@@ -706,4 +711,19 @@
   to {
     opacity: 1;
   }
+}
+
+@keyframes roadmapPinPulse {
+  0%, 100% {
+    transform: translateX(-50%) scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: translateX(-50%) scale(1.16);
+    opacity: 0.82;
+  }
+}
+
+.roadmap-pin-pulse {
+  animation: roadmapPinPulse 2.8s var(--ease-in-out) infinite;
 }

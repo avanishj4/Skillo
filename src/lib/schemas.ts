@@ -68,6 +68,18 @@ export const StudentProfileSchema = z
     stream: z
       .enum(["ai-data", "web-app", "cybersecurity", "core-engineering", "not-sure"])
       .optional(),
+    topics: z.array(z.string()).optional(),
+    includeProjects: z.boolean().optional(),
+    includeHackathons: z.boolean().optional(),
+    durationMonths: z
+      .union([
+        z.literal(1),
+        z.literal(3),
+        z.literal(6),
+        z.literal(9),
+        z.literal(12),
+      ])
+      .optional(),
     goal: z.string().optional(),
     hoursPerWeek: z.number().min(1).max(40).optional(),
     level: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
@@ -190,4 +202,121 @@ export const ExtractOpportunityRequestSchema = z.object({
   imageBase64: z.string().max(MAX_IMAGE_BASE64_LENGTH).optional(),
   mimeType: z.string().max(64).optional(),
   kindHint: z.enum(["hackathon", "internship"]).optional(),
+});
+
+/** Validates persisted Roadmap tasks so corrupt storage never crashes Home. */
+export const RoadmapTaskSchema = z.object({
+  id: z.string().min(1),
+  text: z.string().min(1),
+  section: z.enum(["skill", "project", "hackathon"]),
+  estMinutes: z.number().min(1),
+  done: z.boolean(),
+  difficulty: z.enum(["easy", "medium", "hard"]),
+  optional: z.boolean(),
+  easierVariant: z
+    .object({
+      text: z.string().min(1),
+      estMinutes: z.number().min(1),
+    })
+    .optional(),
+});
+
+export const RoadmapDaySchema = z.object({
+  id: z.string().min(1),
+  dayNumber: z.number().int().min(1),
+  theme: z.string(),
+  tasks: z.array(RoadmapTaskSchema),
+});
+
+export const RoadmapWeekSchema = z.object({
+  id: z.string().min(1),
+  weekNumber: z.number().int().min(1),
+  weekInMonth: z.number().int().min(1),
+  goal: z.string(),
+  milestone: z.string(),
+  focusTopic: z.string(),
+  difficultyAdjustment: z.enum(["normal", "easier"]).optional(),
+  daysGenerated: z.boolean(),
+  days: z.array(RoadmapDaySchema),
+});
+
+export const RoadmapMonthSchema = z.object({
+  id: z.string().min(1),
+  monthNumber: z.number().int().min(1),
+  title: z.string(),
+  theme: z.string(),
+  goal: z.string(),
+  weeks: z.array(RoadmapWeekSchema),
+});
+
+/** Top-level Roadmap schema guarding localStorage hydration. */
+export const RoadmapSchema = z.object({
+  id: z.string().min(1),
+  topics: z.array(z.string()),
+  includeProjects: z.boolean(),
+  includeHackathons: z.boolean(),
+  durationMonths: z.union([
+    z.literal(1),
+    z.literal(3),
+    z.literal(6),
+    z.literal(9),
+    z.literal(12),
+  ]),
+  weeklyHours: z.number().min(1).max(40),
+  totalHoursEstimate: z.number().min(1),
+  level: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  currentMonthIndex: z.number().int().min(0),
+  currentWeekIndex: z.number().int().min(0),
+  currentDayIndex: z.number().int().min(0),
+  adaptationSignals: z.object({
+    lighterReasons: z.array(
+      z.object({
+        reason: z.enum(["short_on_time", "tired", "too_hard", "exams", "other"]),
+        detail: z.string().optional(),
+        date: z.string(),
+      })
+    ),
+    tooHardCountInWeek: z.number().int().min(0),
+  }),
+  completed: z.boolean(),
+  months: z.array(RoadmapMonthSchema),
+});
+
+export const PortfolioAttachmentMetaSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  mimeType: z.string().min(1),
+  sizeBytes: z.number().min(0),
+  addedAt: z.string(),
+});
+
+export const PortfolioProjectItemSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  summary: z.string(),
+  status: z.enum(["in_progress", "completed", "shipped"]),
+  repoUrl: z.string().optional(),
+  tags: z.array(z.string()),
+  date: z.string(),
+  attachments: z.array(PortfolioAttachmentMetaSchema),
+  sourceWeekNumber: z.number().int().min(1).optional(),
+  createdAt: z.string(),
+});
+
+export const PortfolioHackathonItemSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  date: z.string(),
+  roleOrResult: z.string(),
+  projectBuilt: z.string().optional(),
+  repoUrl: z.string().optional(),
+  attachments: z.array(PortfolioAttachmentMetaSchema),
+  createdAt: z.string(),
+});
+
+/** Portfolio metadata store schema stored in localStorage. */
+export const PortfolioStoreSchema = z.object({
+  version: z.literal(1),
+  projects: z.array(PortfolioProjectItemSchema),
+  hackathons: z.array(PortfolioHackathonItemSchema),
 });
