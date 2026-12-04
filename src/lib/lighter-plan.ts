@@ -4,7 +4,6 @@ import {
   type ScheduledTaskEntry,
 } from "@/lib/schedule";
 import {
-  ensureWeekDaysGenerated,
   getActiveRoadmapPointers,
   moveRoadmapTaskToTomorrow,
   replaceDayInRoadmap,
@@ -407,9 +406,6 @@ export function applyCustomLighterToRoadmap(
       }
     );
   }
-
-  // Ensure Week N+1 gets re-evaluated cleanly if not yet generated
-  void ensureWeekDaysGenerated;
 
   return { roadmap: nextRoadmap, preview };
 }

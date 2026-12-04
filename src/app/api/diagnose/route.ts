@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { STREAM_META } from "@data/questions";
+import { apiError, enforceRateLimit, parseJsonBody } from "@/lib/api-utils";
 import { diagnoseAndPlan } from "@/lib/gemini";
 import { fetchGitHubProfileSummary } from "@/lib/github";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { buildRoadmapOutline, projectActiveSprint } from "@/lib/roadmap";
 import { DiagnoseRequestSchema } from "@/lib/schemas";
 import { scoreProbeAnswers } from "@/data/probe-bank";
@@ -49,36 +49,15 @@ function streamToTargetRole(stream: StreamId): TargetRole {
 }
 
 export async function POST(req: NextRequest) {
-  const ip = getClientIp(req);
-  const rate = checkRateLimit(`diagnose:${ip}`, 20, 60_000);
-  if (!rate.allowed) {
-    return NextResponse.json(
-      { error: "Too many requests. Please wait a moment and try again." },
-      {
-        status: 429,
-        headers: { "Retry-After": String(rate.retryAfterSeconds) },
-      }
-    );
-  }
+  const limited = enforceRateLimit(req, "diagnose", 20, 60_000);
+  if (limited) return limited;
 
-  let rawBody: unknown;
-  try {
-    rawBody = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
-
-  const parsed = DiagnoseRequestSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        error:
-          parsed.error.issues[0]?.message ||
-          "Invalid onboarding diagnostic payload.",
-      },
-      { status: 400 }
-    );
-  }
+  const parsed = await parseJsonBody(
+    req,
+    DiagnoseRequestSchema,
+    (err) => err.issues[0]?.message || "Invalid onboarding diagnostic payload."
+  );
+  if (!parsed.ok) return parsed.response;
   const body = parsed.data;
 
   try {
@@ -240,9 +219,6 @@ export async function POST(req: NextRequest) {
     { status: 200 }
   );
   } catch {
-    return NextResponse.json(
-      { error: "Could not build your plan right now. Please try again." },
-      { status: 500 }
-    );
+    return apiError("Could not build your plan right now. Please try again.", 500);
   }
 }

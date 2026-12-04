@@ -7,6 +7,7 @@ import { AnimatePresence } from "motion/react";
 import { useCompass } from "@/components/CompassProvider";
 import { LandingView } from "@/components/LandingView";
 import { BottomNav } from "@/components/BottomNav";
+import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 
 const DiagnosticIntake = dynamic(
   () => import("@/components/DiagnosticIntake").then((m) => m.DiagnosticIntake),
@@ -101,7 +102,9 @@ export function WorkspaceShell({
   return (
     <main className="flex-1">
       <div className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 lg:pt-10 pb-28 lg:pb-16 tab-enter">
-        {children({ profile, sprint })}
+        <SectionErrorBoundary sectionLabel="this view">
+          {children({ profile, sprint })}
+        </SectionErrorBoundary>
       </div>
 
       <AnimatePresence>

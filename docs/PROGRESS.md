@@ -75,3 +75,9 @@
   - Added `sessionStorage` draft persistence (`skillo_onboarding_draft_v1`) in `DiagnosticIntake` for mid-flow refresh resilience and added client `maxLength` guards across onboarding, profile, proof, portfolio, and Ask Skillo inputs.
   - Unified `AARAV_DEMO_PROFILE` metadata (`topics`, `focusTopic`, `streamLabel`, `durationMonths`) and legacy profile hydration in `CompassProvider`, and hardened `hasUnmatchedTaskReference` for backticked task references.
   - Verified: `npm run typecheck`, `npm run lint` (0 warnings), `npm test` (25 files, 110 tests), and `npm run build` all exited 0.
+- **Phase 3 (Code Quality) — Done:**
+  - Centralized API rate-limiting, JSON body parsing, and uniform error responses in [src/lib/api-utils.ts](file:///c:/promptwars/src/lib/api-utils.ts) across all 7 API routes.
+  - Removed unsafe `as unknown as` casts in `AiHelpView.tsx`, `storage.ts`, and `roadmap.ts`, eliminated duplicate `localToday` helper in `roadmap.ts` (reusing `toLocalDateKey`), and removed dead import/noop in `lighter-plan.ts`.
+  - Added [SectionErrorBoundary.tsx](file:///c:/promptwars/src/components/SectionErrorBoundary.tsx) around workspace views inside [WorkspaceShell.tsx](file:///c:/promptwars/src/components/WorkspaceShell.tsx) plus root [global-error.tsx](file:///c:/promptwars/src/app/global-error.tsx).
+  - Added `.prettierrc.json` and single `"check"` script (`typecheck && lint && test && build`) in `package.json`.
+  - Verified: `npm run check` passed with 0 errors and 0 warnings.

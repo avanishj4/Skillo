@@ -228,10 +228,11 @@ export function AiHelpView({
       return;
     }
 
-    const win = window as unknown as {
+    interface WindowWithSpeech extends Window {
       SpeechRecognition?: new () => SpeechRecognitionInstance;
       webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
-    };
+    }
+    const win: WindowWithSpeech = window;
     const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
 
     if (!SpeechRec) {

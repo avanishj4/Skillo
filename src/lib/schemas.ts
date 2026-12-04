@@ -95,6 +95,7 @@ export const MatchedOpportunitySchema = z.object({
   checklist: z.array(ChecklistItemSchema).optional(),
   diffTag: z
     .enum(["KEPT", "KEEP", "SCOPED_DOWN", "SWAPPED", "UPDATED", "ADDED", "DROPPED"])
+    .transform((v) => (v === "KEEP" ? "KEPT" : v))
     .optional(),
   diffReason: z.string().optional(),
 });

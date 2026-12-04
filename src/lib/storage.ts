@@ -26,7 +26,6 @@ import type {
   SavedOpportunityEntry,
   SkillRadar,
   StudentProfile,
-  VerificationLog,
   WeeklySprint,
 } from "@/lib/types";
 
@@ -115,7 +114,7 @@ export function loadCompassState(
       z.array(VerificationLogSchema)
     ) ?? [];
 
-  return { profile, sprint, logs: logs as unknown as VerificationLog[] };
+  return { profile, sprint, logs };
 }
 
 export function saveCompassState(

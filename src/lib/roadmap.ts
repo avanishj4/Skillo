@@ -6,6 +6,8 @@
  */
 
 import hackathonsCache from "@data/hackathons-cache.json";
+import { MatchedOpportunitySchema } from "@/lib/schemas";
+import { toLocalDateKey } from "@/lib/schedule";
 import type {
   CommitmentDuration,
   MatchedOpportunity,
@@ -986,13 +988,7 @@ export function projectActiveSprint(
     ptr?.week ??
     roadmap.months[roadmap.months.length - 1]?.weeks[0];
   const activeTaskIds = new Set((ptr?.day.tasks ?? []).map((t) => t.id));
-  const localToday = (() => {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, "0");
-    const d = String(now.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
-  })();
+  const localToday = toLocalDateKey();
   const allWeekTasks = (activeWeek?.days ?? []).flatMap((d) => d.tasks);
 
   const toChecklist = (section: "skill" | "project" | "hackathon"): PlanChecklistItem[] =>
@@ -1007,9 +1003,9 @@ export function projectActiveSprint(
         scheduledDate: activeTaskIds.has(t.id) ? localToday : undefined,
       }));
 
-  const defaultOpp =
+  const defaultOpp: MatchedOpportunity =
     baseSprint?.matchedOpportunity ??
-    ((hackathonsCache[0] as unknown) as MatchedOpportunity);
+    MatchedOpportunitySchema.parse(hackathonsCache[0]);
 
   const learnList = toChecklist("skill");
   const projList = toChecklist("project");

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { GoogleGenAI, Type, type Schema } from "@google/genai";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { apiError, enforceRateLimit, parseJsonBody } from "@/lib/api-utils";
 import {
   ExtractOpportunityAiOutputSchema,
   ExtractOpportunityRequestSchema,
@@ -75,36 +75,22 @@ function fallbackExtract(
 
 export async function POST(req: Request) {
   try {
-    const ip = getClientIp(req);
-    const rate = checkRateLimit(`extract:${ip}`, 15, 60_000);
-    if (!rate.allowed) {
-      return NextResponse.json(
-        { error: "Too many requests. Please wait a moment and try again." },
-        {
-          status: 429,
-          headers: { "Retry-After": String(rate.retryAfterSeconds) },
-        }
-      );
-    }
+    const limited = enforceRateLimit(req, "extract", 15, 60_000);
+    if (limited) return limited;
 
-    const rawBody: unknown = await req.json();
-    const parsedReq = ExtractOpportunityRequestSchema.safeParse(rawBody);
-    if (!parsedReq.success) {
-      return NextResponse.json(
-        { error: "Invalid opportunity submission." },
-        { status: 400 }
-      );
-    }
+    const parsedReq = await parseJsonBody(
+      req,
+      ExtractOpportunityRequestSchema,
+      "Invalid opportunity submission."
+    );
+    if (!parsedReq.ok) return parsedReq.response;
     const body = parsedReq.data;
 
     const text = (body.text ?? "").trim();
     const rawImage = (body.imageBase64 ?? "").trim();
 
     if (!text && !rawImage) {
-      return NextResponse.json(
-        { error: "Paste text or upload a screenshot first." },
-        { status: 400 }
-      );
+      return apiError("Paste text or upload a screenshot first.", 400);
     }
 
     let validatedImage: { imageBase64: string; mimeType: string } | null = null;
@@ -114,9 +100,9 @@ export async function POST(req: Request) {
         mimeType: body.mimeType ?? "image/png",
       });
       if (!imgCheck.success) {
-        return NextResponse.json(
-          { error: imgCheck.error.issues[0]?.message || "Invalid image upload." },
-          { status: 400 }
+        return apiError(
+          imgCheck.error.issues[0]?.message || "Invalid image upload.",
+          400
         );
       }
       validatedImage = imgCheck.data;
@@ -206,9 +192,6 @@ ${text ? `<untrusted_user_input>\n${text.slice(0, 4000)}\n</untrusted_user_input
       });
     }
   } catch {
-    return NextResponse.json(
-      { error: "Could not read that opportunity. Try again." },
-      { status: 400 }
-    );
+    return apiError("Could not read that opportunity. Try again.", 400);
   }
 }

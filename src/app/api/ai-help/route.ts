@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { GoogleGenAI, Type, type Schema } from "@google/genai";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { apiError, enforceRateLimit, parseJsonBody } from "@/lib/api-utils";
 import {
   AiHelpRequestSchema,
   AiPresetOutputSchema,
@@ -155,26 +155,15 @@ function buildFallbackChatText(prompt: string, ctx: StudentAiContext): string {
 
 export async function POST(req: Request) {
   try {
-    const ip = getClientIp(req);
-    const rate = checkRateLimit(`ai-help:${ip}`, 20, 60_000);
-    if (!rate.allowed) {
-      return NextResponse.json(
-        { error: "Too many requests. Please wait a moment and try again." },
-        {
-          status: 429,
-          headers: { "Retry-After": String(rate.retryAfterSeconds) },
-        }
-      );
-    }
+    const limited = enforceRateLimit(req, "ai-help", 20, 60_000);
+    if (limited) return limited;
 
-    const rawBody: unknown = await req.json();
-    const parsedReq = AiHelpRequestSchema.safeParse(rawBody);
-    if (!parsedReq.success) {
-      return NextResponse.json(
-        { error: "Invalid request payload." },
-        { status: 400 }
-      );
-    }
+    const parsedReq = await parseJsonBody(
+      req,
+      AiHelpRequestSchema,
+      "Invalid request payload."
+    );
+    if (!parsedReq.ok) return parsedReq.response;
     const body = parsedReq.data;
 
     let validatedImage: { imageBase64: string; mimeType: string } | null = null;
@@ -184,9 +173,9 @@ export async function POST(req: Request) {
         mimeType: body.imageMimeType ?? "image/png",
       });
       if (!imgCheck.success) {
-        return NextResponse.json(
-          { error: imgCheck.error.issues[0]?.message || "Invalid image upload." },
-          { status: 400 }
+        return apiError(
+          imgCheck.error.issues[0]?.message || "Invalid image upload.",
+          400
         );
       }
       validatedImage = imgCheck.data;
